@@ -19,7 +19,7 @@ A 3D map of the universe that you can fly through and play as an instrument. It 
 
 ## Run it
 
-**On the web:** turn on GitHub Pages (Settings, Pages, deploy from the `main` branch, root folder). The page then runs at `https://YOUR-NAME.github.io/YOUR-REPOSITORY/`.
+**On the web:** open https://rskilpatrick1.github.io/far-out/. It is served by GitHub Pages from the `main` branch, root folder.
 
 **On your computer:** browsers block data files opened by double-click, so start a small server in this folder and open http://localhost:8000:
 
