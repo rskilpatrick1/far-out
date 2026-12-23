@@ -1,0 +1,829 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Far Out</title>
+    <meta
+      name="claude:search"
+      content="Far Out is an interactive 3D map of the universe and a musical instrument. It opens on tonight's 9 pm sky over the viewer's city, then lets you leave Earth, fly among 109,400 real stars and keep going past the Milky Way and 159,000 mapped galaxies and quasars to the oldest light there is. Hear each star, constellation and galaxy, watch constellations change over 200,000 years, and see how far light from any year has travelled. Dark, full-screen, with sound. Like a planetarium, a space simulator and a synthesizer in one."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2304090c'/%3E%3Cpath d='M16 3l3 10 10 3-10 3-3 10-3-10-10-3 10-3z' fill='%23edf2f2'/%3E%3C/svg%3E"
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <style>
+      @font-face {
+        font-family: Jost;
+        font-weight: 400;
+        src: url(fonts/jost-400.woff2) format("woff2");
+        font-display: swap;
+      }
+      @font-face {
+        font-family: Jost;
+        font-weight: 500;
+        src: url(fonts/jost-500.woff2) format("woff2");
+        font-display: swap;
+      }
+      :root {
+        color-scheme: dark;
+        --bg: #04090c;
+        --ink: #edf2f2;
+        --dim: #a9b9bc;
+        --clear: 0 0 2px #04090c, 0 0 6px #04090c, 0 0 14px #04090c, 0 0 22px #04090c;
+        --line: #ffffff2b;
+        --panel: #0a1519e6;
+        --sun: #ff9478;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: var(--bg);
+      }
+      body {
+        color: var(--ink);
+        font:
+          16px/1.45 Jost,
+          Futura,
+          "Century Gothic",
+          system-ui,
+          sans-serif;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      button,
+      select,
+      input[type="text"],
+      input[type="number"] {
+        min-height: 44px;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background: #13242a;
+        padding: 0 14px;
+      }
+      button {
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      button:hover {
+        background: #1d343c;
+      }
+      button[aria-pressed="true"] {
+        background: #2c525c;
+        border-color: #8fb4bb;
+      }
+      :focus-visible {
+        outline: 2px solid var(--sun);
+        outline-offset: 2px;
+      }
+      a {
+        color: inherit;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      #over {
+        touch-action: none;
+        cursor: grab;
+      }
+      #over.hit {
+        cursor: pointer;
+      }
+      #over.drag {
+        cursor: grabbing;
+      }
+      .ui {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 16px max(16px, 2.2vw);
+      }
+      .ui > * {
+        pointer-events: none;
+      }
+      .ui button,
+      .ui select,
+      .ui input,
+      .ui .box {
+        pointer-events: auto;
+      }
+      #top {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 16px;
+      }
+      /* a little shade behind the heading, for when the picture behind it is bright */
+      #ui::before {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        inset: 0 0 auto 0;
+        height: 150px;
+        background: linear-gradient(#04090cd0, #04090c80 55%, #04090c00);
+      }
+      #where {
+        font-size: clamp(20px, 2.6vw, 30px);
+        line-height: 1.1;
+        font-weight: 500;
+        text-shadow: var(--clear);
+      }
+      #sub {
+        color: var(--dim);
+        text-shadow: var(--clear);
+        margin-top: 4px;
+      }
+      #tr {
+        display: flex;
+        gap: 8px;
+        flex: none;
+      }
+    </style>
+    <canvas id="gl" aria-hidden="true"></canvas>
+    <canvas
+      id="over"
+      role="img"
+      aria-label="A three-dimensional map of real stars and galaxies. Drag to look around and click one to hear it."
+    ></canvas>
+    <div class="ui" id="ui">
+      <div id="top">
+        <div>
+          <div id="where">Far Out</div>
+          <div id="sub">Loading the star catalog</div>
+        </div>
+        <div id="tr" hidden>
+          <button id="snd" aria-pressed="true">Sound on</button><button id="abt">About</button>
+        </div>
+      </div>
+      <style>
+        #intro {
+          position: relative;
+          max-width: 560px;
+          padding-bottom: 5vh;
+          text-shadow:
+            0 0 18px #000,
+            0 0 6px #000;
+        }
+        #intro::before {
+          content: "";
+          position: absolute;
+          z-index: -1;
+          inset: -90px -160px -40px -60px;
+          background: radial-gradient(closest-side, #04090ce0, #04090c00);
+        }
+        #intro #tag {
+          font-size: clamp(22px, 3vw, 30px);
+          line-height: 1.2;
+          margin: 0 0 14px;
+        }
+        #intro h1 {
+          font-size: clamp(52px, 9vw, 88px);
+          line-height: 1;
+          font-weight: 500;
+          margin: 0 0 12px;
+          text-wrap: balance;
+        }
+        #intro p {
+          margin: 0 0 20px;
+          font-size: 17px;
+          max-width: 46ch;
+          text-wrap: pretty;
+        }
+        #intro .row {
+          width: max-content;
+          max-width: calc(100vw - 32px);
+        }
+        #intro #with {
+          margin: 10px 0 0;
+          font-size: 15px;
+          color: var(--dim);
+        }
+        .go {
+          background: var(--ink) !important;
+          color: #0a1519 !important;
+          border-color: var(--ink) !important;
+          font-weight: 500;
+          padding: 0 22px;
+        }
+        .row {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+          align-items: center;
+        }
+      </style>
+      <div id="intro">
+        <h1>Far Out</h1>
+        <p id="tag">Literally.</p>
+        <p>
+          <span id="intro-sky">Tonight's sky</span>, with 109,400 real stars. Their light left them years ago and is
+          only now reaching us. The farther out you go, the older the light: past the Milky Way, past 159,000 galaxies
+          and quasars, to the oldest light there is. Every bit of it plays.
+        </p>
+        <div class="row">
+          <button class="go" id="start" disabled>Go all the way out</button
+          ><button id="tour" disabled>Hear a constellation first</button><button id="free" disabled>Look around</button
+          ><button id="plc2">Change place</button>
+        </div>
+        <p id="with">With sound. It takes three minutes, and you can stop anywhere.</p>
+      </div>
+      <style>
+        #play {
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+        }
+        #mid {
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-end;
+          gap: 16px;
+        }
+        #cap {
+          font-size: clamp(18px, 2.1vw, 23px);
+          line-height: 1.3;
+          max-width: 34ch;
+          text-shadow: var(--clear);
+          min-height: 2.6em;
+          display: flex;
+          flex-direction: column;
+          justify-content: flex-end;
+          text-wrap: pretty;
+        }
+        /* the button to stop the music, beside the line that says what is playing */
+        #now {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+        }
+        #stop {
+          flex: none;
+          margin: 4px 0;
+          font-size: 16px;
+          text-shadow: none;
+        }
+        #tick {
+          color: var(--sun);
+          font-variant-numeric: tabular-nums;
+        }
+        #card {
+          background: var(--panel);
+          border: 1px solid var(--line);
+          border-radius: 6px;
+          padding: 14px 16px;
+          width: min(356px, 100%);
+        }
+        #card h2 {
+          margin: 0 0 6px;
+          font-size: 22px;
+          line-height: 1.1;
+          font-weight: 500;
+          padding-right: 36px;
+        }
+        #card p {
+          margin: 0 0 6px;
+          font-size: 15px;
+          color: #d3dddf;
+        }
+        #card {
+          position: relative;
+        }
+        #cx {
+          position: absolute;
+          right: 6px;
+          top: 4px;
+          min-height: 40px;
+          width: 40px;
+          padding: 0;
+          border: 0;
+          background: none;
+          font-size: 22px;
+        }
+        #dock {
+          background: var(--panel);
+          border: 1px solid var(--line);
+          border-radius: 6px;
+          padding: 10px;
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+        }
+        #tabs {
+          display: flex;
+          gap: 8px;
+          overflow-x: auto;
+        }
+        #tabs button {
+          flex: none;
+        }
+        #tabs .end {
+          margin-left: auto;
+        }
+        .pane button:not(.go) {
+          color: var(--ink);
+        }
+        .pane select {
+          max-width: 230px;
+        }
+        .pane input[type="text"] {
+          width: 170px;
+        }
+        .pane input[type="number"] {
+          width: 104px;
+        }
+        .pane input[type="range"] {
+          flex: 1 1 220px;
+          min-height: 44px;
+          accent-color: var(--sun);
+        }
+        .pane output {
+          color: var(--ink);
+          font-variant-numeric: tabular-nums;
+          min-width: 8.5em;
+        }
+        #msg {
+          color: var(--ink);
+          flex: 1 1 300px;
+        }
+        #ladder {
+          position: relative;
+          flex: 1 1 100%;
+          padding: 0 4px;
+        }
+        #od {
+          display: block;
+          width: 100%;
+          min-height: 32px;
+          margin: 0;
+        }
+        #marks {
+          position: relative;
+          height: 30px;
+          /* the slider's thumb stops half its own width short of each end */
+          margin: 0 8px;
+        }
+        #marks button {
+          /* --at is the place along the slider; sliding the label back by the same share keeps both ends inside */
+          position: absolute;
+          left: var(--at);
+          transform: translateX(calc(0% - var(--at)));
+          min-height: 28px;
+          padding: 0 6px;
+          white-space: nowrap;
+          border: 0;
+          background: none;
+          font-size: 14px;
+          color: var(--dim);
+        }
+        #marks button::before {
+          content: "";
+          position: absolute;
+          left: var(--at);
+          top: -5px;
+          height: 6px;
+          border-left: 1px solid var(--dim);
+        }
+        #marks button:hover,
+        #marks button[aria-current="true"] {
+          color: var(--ink);
+        }
+        #marks button[aria-current="true"]::before {
+          border-color: var(--sun);
+        }
+        button:disabled {
+          opacity: 0.45;
+          cursor: default;
+        }
+        /* during the long flight only the ladder stays, and what was happening on Earth is easier to read */
+        @media (max-width: 559px) {
+          .flight #abt {
+            display: none;
+          }
+        }
+        .flight #where {
+          font-size: clamp(24px, 3.7vw, 46px);
+        }
+        .flight #sub {
+          color: var(--ink);
+          max-width: 56ch;
+          font-size: clamp(16px, 1.55vw, 20px);
+        }
+        .flight #tabs,
+        .flight #outrow {
+          display: none;
+        }
+        #fly {
+          display: flex;
+          gap: 8px;
+        }
+        #fly button {
+          touch-action: none;
+          user-select: none;
+          -webkit-user-select: none;
+        }
+        dialog {
+          background: #0a1519;
+          color: var(--ink);
+          border: 1px solid var(--line);
+          border-radius: 6px;
+          max-width: 640px;
+          width: calc(100% - 32px);
+          max-height: 86%;
+          padding: 22px 24px;
+        }
+        dialog::backdrop {
+          background: #000a;
+        }
+        dialog h2 {
+          margin: 0 0 8px;
+          font-weight: 500;
+          font-size: 26px;
+          line-height: 1.1;
+        }
+        dialog h3 {
+          margin: 16px 0 4px;
+          font-weight: 500;
+          font-size: 18px;
+        }
+        dialog p {
+          margin: 0 0 8px;
+        }
+        @media (max-width: 700px) {
+          #mid {
+            flex-direction: column;
+            align-items: stretch;
+          }
+          #card {
+            width: 100%;
+          }
+          #cap {
+            max-width: none;
+          }
+          .ui {
+            padding: 12px;
+          }
+          #dock {
+            padding: 8px;
+          }
+          #tabs .end {
+            margin-left: 0;
+          }
+          #tabs {
+            flex-wrap: wrap;
+            gap: 6px;
+          }
+          #dock button {
+            min-height: 40px;
+            padding: 0 10px;
+            font-size: 14.5px;
+          }
+          #dock .row,
+          #dock {
+            gap: 6px;
+          }
+          /* the line about time gets the full width, under the buttons */
+          #top {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 4px 12px;
+          }
+          #top > div:first-child {
+            display: contents;
+          }
+          #sub {
+            font-size: 15px;
+            grid-column: 1 / -1;
+            grid-row: 2;
+            margin-top: 0;
+          }
+          .pane output {
+            min-width: 0;
+          }
+        }
+        /* where the names of the stops would run into each other, show only the one we are at; the rest are ticks */
+        @media (max-width: 1120px) {
+          #marks button {
+            visibility: hidden;
+          }
+          #marks button::before {
+            visibility: visible;
+          }
+          #marks button[aria-current="true"] {
+            visibility: visible;
+          }
+        }
+        /* a phone on its side: one row for the way out, and the card floats beside the picture */
+        @media (max-height: 520px) and (min-width: 560px) {
+          .ui {
+            padding: 8px 12px;
+          }
+          #dock {
+            padding: 6px 8px;
+            gap: 4px;
+          }
+          #dock button {
+            min-height: 36px;
+            padding: 0 clamp(7px, 1.3vw, 11px);
+            font-size: clamp(14px, 1.9vw, 16px);
+          }
+          #tabs,
+          #dock .row {
+            gap: 6px;
+          }
+          #p-out {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+          }
+          #p-out[hidden] {
+            display: none;
+          }
+          #ladder {
+            flex: 1 1 180px;
+          }
+          #outrow {
+            flex: none;
+            flex-wrap: nowrap;
+          }
+          .flight #p-out {
+            display: block;
+          }
+          #marks {
+            height: 24px;
+          }
+          #cap {
+            font-size: 17px;
+            max-width: 52ch;
+            min-height: 0;
+          }
+          #card {
+            position: fixed;
+            right: 12px;
+            top: 58px;
+            width: 290px;
+            max-height: calc(100vh - 166px);
+            overflow: auto;
+            z-index: 2;
+          }
+          #intro h1 {
+            font-size: 44px;
+            margin-bottom: 4px;
+          }
+          #intro #tag {
+            font-size: 20px;
+            margin-bottom: 6px;
+          }
+          #intro p {
+            font-size: 15px;
+            max-width: 72ch;
+            margin-bottom: 10px;
+          }
+          #intro {
+            max-width: 640px;
+            padding-bottom: 0;
+          }
+        }
+      </style>
+      <div id="play" hidden>
+        <div id="mid">
+          <div id="cap" aria-live="polite">
+            <div id="now">
+              <button id="stop" hidden>Stop the music</button>
+              <div id="tick" aria-hidden="true"></div>
+            </div>
+            <div id="say"></div>
+          </div>
+          <div id="card" class="box" hidden>
+            <button id="cx" aria-label="Close star details">×</button>
+            <h2 id="cn"></h2>
+            <div id="cb"></div>
+            <div class="row" style="margin-top: 10px">
+              <button id="cgo" class="go">Fly there</button><button id="chear">Hear it</button
+              ><button id="csun">Find the Sun</button>
+            </div>
+          </div>
+          <button id="skip" hidden>Skip the tour</button>
+        </div>
+        <div id="dock" class="box" hidden>
+          <div class="pane" id="p-out">
+            <div id="ladder">
+              <input
+                type="range"
+                id="od"
+                min="0"
+                max="9"
+                step="any"
+                value="0"
+                aria-label="Distance from home"
+              />
+              <div id="marks" role="group" aria-label="Stops on the way out"></div>
+            </div>
+            <div class="row" id="outrow">
+              <button id="allout" class="go">Go all the way out</button><button id="farther">Farther</button
+              ><button id="closer">Closer</button><button id="send">Send a flash from home</button>
+            </div>
+          </div>
+          <div class="pane row" id="p-con" hidden>
+            <label for="con">Constellation</label
+            ><select id="con"></select>
+            <button id="flash" class="go">Play its light</button><button id="loop" aria-pressed="false">Loop</button>
+            <button id="side">From the side</button><button id="front">From Earth</button
+            ><button id="lines" aria-pressed="true">Lines</button>
+          </div>
+          <div class="pane row" id="p-star" hidden>
+            <label for="q">Star or galaxy</label
+            ><input type="text" id="q" list="names" placeholder="Betelgeuse" autocomplete="off" /><datalist
+              id="names"
+            ></datalist>
+            <button id="qgo" class="go">Fly there</button><button id="rnd">Surprise me</button>
+            <span id="fly"
+              ><button id="fw">Hold to fly</button><button id="bk">Back up</button
+              ><button id="orb" aria-pressed="false">Orbit</button></span
+            >
+          </div>
+          <div class="pane row" id="p-time" hidden>
+            <label for="yr">Year</label><output id="yo" for="yr"></output
+            ><input type="range" id="yr" min="-100000" max="100000" step="250" value="0" />
+            <button id="yplay" class="go">Play 200,000 years</button><button id="ynow">Today</button>
+          </div>
+          <div class="pane row" id="p-light" hidden>
+            <label for="by">Light from the year</label
+            ><input type="number" id="by" min="1000" value="1969" inputmode="numeric" />
+            <button id="bgo" class="go">Show how far it got</button><span id="msg">Try the year you were born.</span>
+          </div>
+          <div id="tabs" role="group" aria-label="Tools">
+            <button data-p="out" aria-pressed="true">All the way out</button
+            ><button data-p="con" aria-pressed="false">Constellations</button
+            ><button data-p="star" aria-pressed="false">Find</button
+            ><button data-p="time" aria-pressed="false">Time</button
+            ><button data-p="light" aria-pressed="false">Your light</button>
+            <button id="home" class="end">Back to Earth</button>
+            <button id="plc">Change place</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <style>
+      #px {
+        float: right;
+        padding: 0;
+        width: 44px;
+        border: 0;
+        background: none;
+        font-size: 24px;
+      }
+      #gps {
+        margin: 4px 0 14px;
+      }
+      #place label {
+        display: block;
+      }
+      #place h2 {
+        margin-bottom: 4px;
+      }
+      #place input {
+        width: 100%;
+        margin: 4px 0 8px;
+      }
+      #hits {
+        display: grid;
+        gap: 6px;
+        margin-bottom: 8px;
+      }
+      #hits button {
+        text-align: left;
+        white-space: normal;
+      }
+      #pmsg:empty {
+        display: none;
+      }
+      #home {
+        max-width: 260px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    </style>
+    <dialog id="place" aria-labelledby="ph">
+      <button id="px" aria-label="Close">×</button>
+      <h2 id="ph">Change place</h2>
+      <p id="pnow"></p>
+      <button id="gps" class="go">Use my exact location</button>
+      <label for="city">City</label>
+      <input type="text" id="city" placeholder="Newport, Rhode Island" autocomplete="off" />
+      <p id="pmsg" role="status"></p>
+      <div id="hits"></div>
+    </dialog>
+    <dialog id="about">
+      <h2 id="abh" tabindex="-1" autofocus style="outline: 0">What is real here</h2>
+      <p>
+        Every star, star cluster, galaxy and quasar is a real one, in its measured direction and at its estimated
+        distance. They come from public astronomy catalogs. The oldest light is a real map too, made by NASA's WMAP
+        satellite.
+      </p>
+      <h3>Stars</h3>
+      <p>
+        Star positions, distances, motions, brightness and colors are measurements from the HYG 4.1 catalog. It
+        combines the Hipparcos satellite, Yale Bright Star and Gliese nearby-star catalogs. Distances past about 1,000
+        light-years are uncertain. Another 207 stars have no reliable distance, so they sit at 3,262 light-years in
+        the correct direction and stay silent when a constellation plays.
+      </p>
+      <h3>Galaxies and quasars</h3>
+      <p>
+        The map holds 43,763 galaxies out to about 1.2 billion light-years and 115,997 more distant galaxies and
+        quasars. It is only a sample. The far part is two thin slices of sky and a light scattering from the
+        Sloan survey, kept small so the page loads quickly. Sharp edges mark where the sample stops, not where the
+        galaxies do. Dark wedges are where the Milky Way blocks the view. Distances to the nearest galaxies are
+        usually good to within about a tenth. Within a group, how deep each galaxy sits is not known, so they are
+        spread out at random. Farther out they come from how much each galaxy's light
+        has been stretched, which smears crowded clusters toward or away from us. Distances are where things are now,
+        after the space in between has stretched, which is how a galaxy can be 34 billion light-years away when its
+        light has only traveled for 13.5 billion years.
+      </p>
+      <h3>The sound</h3>
+      <p>
+        Pitch comes from size: big stars and big galaxies play low. Real stars do vibrate this way, far below human
+        hearing. Galaxies don't, so theirs is only a choice. Notes are tuned to a scale. When a constellation plays,
+        all its stars flash at once and each note sounds when that light would reach you, sped up a great deal. A
+        flash from home works the other way: each thing sounds when our light would reach it. The hum of the oldest
+        light uses the real spacing of the sound waves that made its pattern, raised about 50 octaves.
+      </p>
+      <h3>Place and time</h3>
+      <p>
+        The page opens at 9 pm tonight in a city from your time zone, until you choose a place. Your choice stays in
+        this browser and is not sent anywhere. The stars are drawn as if the sky were fully dark, even when the Sun is
+        up.
+      </p>
+      <h3>What is estimated</h3>
+      <p>
+        Star size and temperature are worked out from color and brightness. The time slider moves each star in a
+        straight line at its present speed. How long light takes to cross billions of light-years depends on how fast
+        space is stretching; this page uses the Planck satellite's 2018 results.
+      </p>
+      <h3>What is drawn</h3>
+      <p>
+        The sea, the land and the glow of the Milky Way are drawn. Seen from outside, the Milky Way's arms follow
+        their measured shape on our side of the galaxy; the far side is a good guess. Nobody has ever seen it from
+        there. Up close, a galaxy's size, tilt and type are real where they have been measured, but its picture is
+        drawn. In the wider views the camera's exposure gets longer, crowded places are colored gold and lonely
+        galaxies blue, and galaxies near one flat slice through home are brighter so the threads show. A few specks in
+        the oldest light are leftover glow from the Milky Way. The Moon and planets are left out.
+      </p>
+      <h3>Controls</h3>
+      <p>
+        Drag to look. Scroll or pinch to zoom; from the ground, keep going and you leave Earth. W and S also fly, the
+        arrow keys turn, and Escape stops a flight or the music. The slider under "All the way out" takes you any distance from
+        home. Click or tap any star or galaxy to hear it.
+      </p>
+      <h3>Credits</h3>
+      <p>
+        <a href="https://github.com/astronexus/HYG-Database">HYG Database</a> by David Nash and
+        <a href="https://github.com/Stellarium/stellarium/tree/master/skycultures/modern">Stellarium</a> constellation
+        figures, both CC BY-SA 4.0. The adapted data files here carry the same license. City list from
+        <a href="https://www.geonames.org">GeoNames</a>, CC BY 4.0.
+      </p>
+      <p>
+        Galaxies: Karachentsev and others 2013, Tully 2015, Cosmicflows-4 (Tully and others 2023) and the 2MASS
+        Redshift Survey (Huchra and others 2012), with names and shapes from
+        <a href="https://github.com/mattiaverga/OpenNGC">OpenNGC</a> by Mattia Verga, CC BY-SA 4.0. Farther out:
+        <a href="https://www.sdss.org">Sloan Digital Sky Survey</a> DR18 and the Milliquas quasar catalog (Flesch
+        2023). Star clusters: Harris 1997 and Hunt and Reffert 2023. Milky Way arms: Reid and others 2019. Oldest
+        light: NASA / WMAP Science Team. Several of these were read through the VizieR service at CDS, Strasbourg.
+      </p>
+      <button id="abx" class="go">Close</button>
+    </dialog>
+    <script src="far.js"></script>
+    <script src="sky.js"></script>
+  </body>
+</html>
