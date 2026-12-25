@@ -113,6 +113,7 @@ with sync_playwright() as p:
 
     if "controls" in PARTS:
         page = fresh()
+        page.click("[data-p=out]")
         page.evaluate("()=>{const e=document.getElementById('od');e.value=6;e.dispatchEvent(new Event('input'))}")
         page.wait_for_function("Math.hypot(...sky.cam.p)*sky.LY>6e8", timeout=30000)
         check("the slider flies out", "million years ago" in page.inner_text("#where"), page.inner_text("#where"))
@@ -178,6 +179,7 @@ with sync_playwright() as p:
 
         # the slider from the keyboard
         page = fresh()
+        page.click("[data-p=out]")
         page.focus("#od")
         page.keyboard.press("PageUp")
         page.keyboard.press("PageUp")
@@ -227,6 +229,7 @@ with sync_playwright() as p:
         page.wait_for_function("!document.getElementById('start').disabled", timeout=60000)
         page.click("#free")
         page.wait_for_timeout(2500)
+        page.click("[data-p=out]")
         page.click("#allout")
         check("a missing catalog is explained and the stars still work", "didn't load" in page.inner_text("#say") and page.evaluate("sky.S.n") > 1e5, page.inner_text("#say"))
         page.close()
@@ -278,6 +281,7 @@ with sync_playwright() as p:
         page.wait_for_timeout(600)
         check("a pinch on the opening screen in Safari zooms the sky", page.evaluate(shut) and near < wide * 0.8 and abs(page.evaluate("sky.cam.fov") - near) < 0.5, f"{wide:.0f} to {near:.0f} degrees")
         check("sound waits for the first click", page.evaluate("!sky.audio.ac"))
+        page.click("[data-p=out]")
         page.click("#allout")
         page.wait_for_function("sky.audio.ac&&sky.audio.ac.state==='running'", timeout=5000)
         check("sound starts at the first click after a pinch", True)
@@ -292,6 +296,7 @@ with sync_playwright() as p:
 
     if "flight" in PARTS:
         page = fresh()
+        page.click("[data-p=out]")
         go(page, 3, 1500)
         page.wait_for_function("!document.getElementById('send').disabled", timeout=20000)
         page.click("#send")
@@ -321,6 +326,7 @@ with sync_playwright() as p:
         page.wait_for_function("window.sky&&sky.far.ready", timeout=60000)
         page.click("#free")
         page.evaluate("()=>{window.seen=[];const w=document.getElementById('say');new MutationObserver(()=>seen.push(w.textContent)).observe(w,{childList:true})}")
+        page.click("[data-p=out]")
         page.click("#allout")
         page.wait_for_timeout(500)
         check("the long flight hides the other controls", not page.is_visible("#tabs") and page.is_visible("#skip"))

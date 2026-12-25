@@ -4,7 +4,24 @@
 
 A 3D map of the universe that you can fly through and play as an instrument. It holds 109,400 real stars, 5,053 star clusters and 159,760 galaxies and quasars, and it goes all the way out to the oldest light there is. Starlight is old by the time it reaches us, and its age sets the rhythm you hear. It runs in a web browser, with no installation and no account.
 
-![The night sky over Newport, Rhode Island, with Orion's stars lighting up as they play](screenshot.png)
+![Far Out opening on Orion above Newport, Rhode Island](screenshot.png)
+
+## Start with a star
+
+Tap a star or its name on the opening sky. Its pitch reflects its size. If it belongs to a visible constellation, up to four other members answer in order of distance. The star card shows when its light left and offers more details. Choose **Play** with the constellation’s name to hear the full pattern.
+
+Choose **Take the journey** for a guided flight of about three minutes. **Stop here** leaves the camera where you are. To take control yourself, drag, zoom or choose **Explore**.
+
+## Sky tools
+
+Open a tool with the bottom bar. Tap it again to put it away.
+
+- **Explore** finds stars and galaxies by name, flies to a surprise destination and offers manual flight and orbit controls.
+- **Listen** plays a constellation, loops it or shows it from the side. Guided listen walks through the effect of distance on its rhythm.
+- **Journey** takes you through nine stops from the nearest stars to the oldest light. Move the slider or step between stops. Send a flash to hear how long light from home takes to reach each object.
+- **Your light** traces light from a birthday, an anniversary or another date. Enter a year or choose **Exact date**. The expanding sphere counts stars as it passes them and gives a bright star near its edge to visit.
+
+The map pin changes the location. The house returns to Earth, the clock opens time travel, the waveform toggles sound, and the information button explains the data and illustrations.
 
 ## What it does
 
@@ -19,13 +36,13 @@ A 3D map of the universe that you can fly through and play as an instrument. It 
 
 ## Run it
 
-**On the web:** open https://rskilpatrick1.github.io/far-out/. It is served by GitHub Pages from the `main` branch, root folder.
+[Play Far Out](https://rskilpatrick1.github.io/far-out/). GitHub Pages serves the site from the root of the `main` branch.
 
-**On your computer:** browsers block data files opened by double-click, so start a small server in this folder and open http://localhost:8000:
+**On your computer** start a small server from the repository root and open [the local page](http://127.0.0.1:8000/). Browsers can block data files when opening index.html directly.
 
-    python3 -m http.server 8000
+    python3 -m http.server 8000 --bind 127.0.0.1
 
-**As one file that opens with a double-click:**
+To **build a file that opens with a double-click**, run this from the repository root.
 
     python3 tools/build_single_file.py
 
@@ -38,7 +55,7 @@ It needs a browser with WebGL 2, which current versions of Chrome, Edge, Firefox
 | Look around | Drag, or the arrow keys |
 | Zoom (on the ground) or fly (in space) | Scroll, or pinch. Zoom all the way out and keep going to leave Earth |
 | Fly forward or back | W or S |
-| Go any distance from home | The slider under "All the way out". With it selected, arrow keys move it, and Page Up and Page Down go one stop |
+| Go any distance from home | The slider under "Journey". With it selected, arrow keys move it, and Page Up and Page Down go one stop |
 | Hear a star or galaxy | Click or tap it |
 | Stop a flight or the tour | Escape, or the button on the screen |
 | Stop the music | Escape, or "Stop the music" on the screen |
@@ -59,6 +76,8 @@ These are in `sky.js`, except `STOPS`, which is in `far.js`.
 - **Drawn:** the sea, the land and the Milky Way's glow. The Moon, planets and twilight are left out.
 - **Checked:** the tests compare star positions with [PyEphem](https://rhodesmill.org/pyephem/). They agree to about 0.01 degrees. They compare galaxy distances and light travel times with [Astropy](https://www.astropy.org). They agree to about 0.02 percent.
 
+Your light uses elapsed calendar days divided by 365.25. A year alone starts on July 1. For the current year, the app uses the midpoint of the days elapsed so far. The count uses present star positions in this catalog, excluding the Sun and stars without reliable distances. Arrival dates are estimates. They do not model the future motion of each star.
+
 Past the stars:
 
 - **Measured:** the direction of every cluster, galaxy and quasar. The distance too, though how well varies: within about 10 percent for most of the nearest galaxies, and from redshift farther out, which smears dense clusters toward or away from us. Within a galaxy group, each member's depth is given a random spread like the group's width, because it is not measured. Size, tilt and type are real where a catalog has them.
@@ -71,7 +90,7 @@ Past the stars:
 
 ## Privacy
 
-The page collects nothing and contacts no other site. A birth year typed into it stays in the browser. So does a chosen place, which the browser remembers for next time. "Use my exact location" asks permission first, and the position is rounded to a hundredth of a degree (about a kilometer).
+The page collects nothing and contacts no other site. Your light works locally. The app never stores or sends the date you enter. The browser remembers a chosen place for next time. "Use my exact location" asks permission first, and the position is rounded to a hundredth of a degree (about a kilometer).
 
 ## Files
 
@@ -88,7 +107,7 @@ The page collects nothing and contacts no other site. A birth year typed into it
 
 ## Credits and licenses
 
-- Code: [MIT](LICENSE). It was written by Claude, Anthropic's AI model, at the repository owner's request.
+- Code under the [MIT license](LICENSE). The original app was written with Claude at the repository owner’s request. Further development used Codex.
 - `stars.csv` is adapted from the [HYG Database](https://github.com/astronexus/HYG-Database) 4.1 by David Nash, and `constellations.json` from [Stellarium](https://github.com/Stellarium/stellarium)'s modern sky culture. Both sources are [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and so are these two files. Changes: columns were selected and rounded, unusable distances were replaced as described above, and star names were combined into one column.
 - `cities.csv` and `places.json` are adapted from [GeoNames](https://www.geonames.org), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: places were selected by population, and coordinates were rounded.
 - `galaxies.csv` combines the Updated Nearby Galaxy Catalog (Karachentsev and others 2013), galaxy groups (Tully 2015), Cosmicflows-4 (Tully and others 2023) and the 2MASS Redshift Survey (Huchra and others 2012) with names, sizes and angles from [OpenNGC](https://github.com/mattiaverga/OpenNGC) by Mattia Verga, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and so is this file. Changes: entries were matched and merged, distances were combined as described in `tools/prepare_galaxies.py`, and missing sizes were filled in from brightness.

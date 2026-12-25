@@ -3,7 +3,7 @@
 pip install playwright ephem
 playwright install chromium
 python3 tests/test_sky.py            all of it
-python3 tests/test_sky.py places     one part: places, map, music or button
+python3 tests/test_sky.py places     one part: places, map, music, button or welcome
 """
 
 import datetime
@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # draws without a graphics chip, so it runs anywhere; set GPU=1 to use the chip, which is much faster
 SLOW = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
 FLAGS = ["--enable-gpu", "--ignore-gpu-blocklist"] if os.environ.get("GPU") else SLOW
-PARTS = sys.argv[1:] or ["places", "map", "music", "button"]
+PARTS = sys.argv[1:] or ["places", "map", "music", "button", "welcome"]
 failed = []
 
 
@@ -69,6 +69,55 @@ with sync_playwright() as p:
     # true once nothing plays and the button to stop it is gone
     QUIET = "!sky.pulses.length&&!sky.flare&&document.getElementById('stop').hidden"
 
+    if "welcome" in PARTS:
+        # Use a real, visible member of tonight's constellation. No setup click.
+        for touch, size in [(True, (390, 844)), (False, (1200, 750))]:
+            page = fresh(None, size, has_touch=touch, is_mobile=touch)
+            page.wait_for_function("sky.far.ready")
+            hit = page.evaluate("""() => {
+              const [right, up, forward] = sky.basis();
+              const dot = (a,b) => a.reduce((n,x,k) => n+x*b[k],0);
+              const f = innerHeight/2/Math.tan(sky.cam.fov*Math.PI/360)/(innerHeight>innerWidth?1.22:1);
+              for (const i of sky.star0.ids) {
+                const p = sky.pos(i,sky.cam.y), z = dot(p,forward);
+                const x = innerWidth/2 + f*dot(p,right)/z, y = innerHeight/2 - f*dot(p,up)/z;
+                if (z>0 && y>90 && y<innerHeight*.6 && x>12 && x<innerWidth-12 &&
+                    document.elementFromPoint(x,y).id==='over' && sky.pick(x,y,26)===i)
+                  return [x,y,sky.label(i)];
+              }
+            }""")
+            assert hit, "No visible opening constellation star"
+            x, y, name = hit
+            (page.touchscreen.tap if touch else page.mouse.click)(x, y)
+            page.wait_for_function("sky.audio.ac?.state==='running' && !document.getElementById('card').hidden")
+            check(f"first {'tap' if touch else 'click'} opens the right star and starts sound",
+                  page.inner_text("#cn") == name and not page.is_visible("#intro"), name)
+            check("four sky tools stay accessible", page.locator("#tabs button:visible").count() == 4)
+            page.click("#ensemble")
+            check("play the selected constellation directly", page.is_visible("#p-con") and page.is_visible("#stop"))
+            page.click("#stop")
+            page.click("#tour")
+            check("guided listening can be started and skipped", page.is_visible("#skip") and not page.is_visible("#tabs"))
+            page.click("#skip")
+            check("skipping returns the navigation", page.is_visible("#tabs"))
+            page.close()
+
+        page = fresh(reduced_motion="reduce")
+        page.click("[data-p=light]")
+        page.click("#precision")
+        page.fill("#eventDate", "2000-02-29")
+        page.click("#bgo")
+        page.wait_for_function("document.getElementById('msg').textContent.includes('reached')")
+        expected = (datetime.date.today() - datetime.date(2000, 2, 29)).days / 365.25
+        check("an exact leap-day date uses elapsed days", abs(page.evaluate("sky.sphere*sky.LY") - expected) < 1e-6)
+        check("the date stays out of storage and the URL",
+              page.evaluate("![location.href,JSON.stringify(localStorage),JSON.stringify(sessionStorage)].some(s=>s.includes('2000-02-29'))"))
+        page.fill("#eventDate", "2999-01-01")
+        check("future dates are rejected", not page.evaluate("document.getElementById('eventDate').checkValidity()"))
+        page.click("[data-p=light]")
+        check("closing Your light clears its sphere", not page.is_visible("#p-light") and page.evaluate("sky.sphere") == 0)
+        page.close()
+
     if "places" in PARTS:
         # the sky is right, wherever the viewer is
         zones = {
@@ -79,7 +128,7 @@ with sync_playwright() as p:
         }
         for zone, city in zones.items():
             page = fresh(None, timezone_id=zone)
-            named = f"Tonight's sky over {city}," in page.inner_text("#intro")
+            named = page.inner_text("#where").startswith(city)
             check(f"a viewer in {zone} starts in {city}", page.evaluate("sky.place.short") == city and named)
             if city == "Tokyo":  # also check a place chosen by hand
                 page.evaluate("sky.setPlace({short:'Quito',full:'Quito',lat:-0.22,lon:-78.5,tz:'America/Guayaquil'})")
@@ -331,6 +380,7 @@ with sync_playwright() as p:
     if "button" in PARTS:
         page = fresh()
         page.wait_for_function("sky.far.ready", timeout=60000)
+        page.click("[data-p=out]")
         page.evaluate("()=>sky.goStop(2,300)")
         page.wait_for_function("!document.getElementById('send').disabled", timeout=20000)
         page.click("#send")

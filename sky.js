@@ -735,6 +735,15 @@
       [220.4, 0.3],
     ])
       osc(f, "triangle", node(deep, g));
+    // The spiral arms introduce a slowly breathing fifth. The remote web
+    // takes over with a glassier wash, leaving space for the oldest light.
+    const spiral = node(wet);
+    spiral.connect(out);
+    for (const [i, hz] of [146.83, 220, 293.66, 440.6].entries()) {
+      const partial = node(spiral, .36);
+      osc(hz, "sine", partial);
+      osc(.085 + .021 * i, "sine", node(partial.gain, .32));
+    }
     const glint = node(wet);
     [587.33, 880, 1174.66, 1318.51, 1760].forEach((f, k) => {
       const g = node(glint, 0.5);
@@ -772,7 +781,7 @@
       osc(f, "sine", node(old, a * 0.12));
     }
     hiss.start();
-    return { near, deep, glint, old };
+    return { near, deep, spiral, glint, old };
   }
   function tuneBed() {
     if (!bed) return;
@@ -782,7 +791,8 @@
       set = (g, v) => g.gain.setTargetAtTime(v, ac.currentTime, 0.35);
     set(bed.near, 0.022 * (1 - 0.8 * k(3, 5.5, x)) * hush);
     set(bed.deep, 0.03 * k(2.8, 5, x) * hush);
-    set(bed.glint, 0.02 * k(6.2, 8, x) * hush);
+    set(bed.spiral, 0.037 * k(3.25, 4.45, x) * (1 - k(5.6, 7.2, x)));
+    set(bed.glint, 0.026 * k(6.2, 8, x) * hush);
     set(bed.old, 0.17 * k(10.22, 10.5, x));
   }
   /* every note goes through here, apart from the background sound, so all of them can be stopped together */
@@ -813,7 +823,10 @@
       f = pitch(i),
       T = away ? 0 : temp(S.CI[i], S.M[i]),
       big = away ? 1 - far.height(i) : clamp(Math.log10(radius(i)) / 3, 0, 1);
-    const dur = (away ? 2.6 : 1.6) + 3.4 * big,
+    const kind = away ? far.kind(i) : "star",
+      crystal = kind === "deep",
+      cluster = kind === "cluster";
+    const dur = (crystal ? 3.8 : cluster ? 1.9 : away ? 2.6 : 1.6) + 3.4 * big,
       hot = clamp((T - 3000) / 17000, 0, 1),
       g = ac.createGain();
     const p = project(pos(i, cam.y)),
@@ -823,8 +836,13 @@
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(v, t + (away ? 0.05 + 0.12 * big : 0.006 + 0.03 * big));
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    const os = [];
-    for (const [m, a, q] of away
+    // Keep the size-to-pitch mapping. Only the attack and overtone mix
+    // change between local stars, clusters, galaxies, and distant sources.
+    const partials = crystal
+      ? [[1, .68, 1], [2.001, .46, .8], [3.995, .32, .65], [6.02, .14, .32]]
+      : cluster
+      ? [[1, .74, 1], [.994, .33, .9], [1.01, .28, .8], [2, .38, .6], [3, .17, .4]]
+      : away
       ? [
           [1, 0.62, 1],
           [1.006, 0.5, 1],
@@ -837,7 +855,8 @@
           [2, 0.32 + 0.2 * big, 0.7],
           [3.01, 0.1 + 0.22 * hot, 0.4],
           [5.43, 0.03 + 0.12 * hot, 0.18],
-        ]) {
+        ];
+    for (const [m, a, q] of partials) {
       if (f * m > 9000) continue;
       const o = ac.createOscillator(),
         e = ac.createGain();
@@ -847,7 +866,6 @@
       o.connect(e).connect(g);
       o.start(t);
       o.stop(t + dur + 0.05);
-      os.push(o);
     }
     const n = pan ? g.connect(pan) : g;
     n.connect(chimes);
@@ -865,25 +883,27 @@
   /* ---------- a constellation's light arriving ---------- */
   let pulses = [],
     rings = [];
-  function pulse(c, loop, secs = 8) {
+  function pulse(c, loop, secs = 8, lead = 0.06, volume = 1) {
     const y = cam.y,
       m = c.ids
         .filter((i) => !S.est[i])
         .map((i) => ({ i, ly: len(add(pos(i, y), cam.p, -1)) * LY }))
         .sort((a, b) => a.ly - b.ly);
+    if (!m.length) return;
     const a = m[0].ly,
       b = m[m.length - 1].ly,
       span = Math.max(b - a, 1),
       from = Math.max(0, a - span * 0.05),
       rate = (b - from) / secs;
-    const p = { c, loop, secs, t0: performance.now() + 60, from, rate, m, k: 0, notes: [] },
+    const p = { c, loop, secs, t0: performance.now() + lead * 1000, from, rate, m, k: 0, notes: [] },
       v = 1 / Math.sqrt(Math.max(1, m.length / 9));
     for (const x of m) {
       x.at = (x.ly - from) / rate;
-      p.notes.push(tone(x.i, x.at + 0.06, v));
+      p.notes.push(tone(x.i, x.at + lead, v * volume));
     }
     c.lit = new Set();
     pulses.push(p);
+    paintStop();
     return p;
   }
   function stopLoops() {
@@ -1036,14 +1056,22 @@ const vec3 NG=vec3(-.86766,-.19808,.45598),GC=vec3(-.05488,-.87344,-.48384);
 float b=asin(clamp(dot(d,NG),-1.,1.)),bul=exp(-(1.-dot(d,GC))*2.6),w=.13+.12*bul;
 float mw=exp(-b*b/(w*w))*(.25+1.1*fb(d*5.+2.))*(.45+1.2*bul);
 mw*=1.-.8*smoothstep(.36,.62,fb(d*7.+3.))*exp(-b*b/.009);mw*=.75+.5*n3(d*90.)*n3(d*210.)*2.;
-vec3 c=vec3(.010,.019,.025)+mw*mix(vec3(.16,.215,.25),vec3(.36,.29,.235),bul)*uDim;
+// Directional dust stays fixed to the galactic plane as the camera turns.
+float cloud=fb(d*13.+4.);
+vec3 dust=mix(vec3(.13,.26,.55),vec3(.48,.30,.24),smoothstep(.25,.86,cloud+.24*bul));
+vec3 c=vec3(.009,.016,.043)+mw*dust*(.7+1.3*cloud)*uDim;
+c+=exp(-b*b/.19)*vec3(.012,.022,.062)*cloud*uDim;
 float sa=dot(d,uUp),al=asin(clamp(sa,-1.,1.)),a=al+1.5707963;
-float up=max(al,0.);c+=uG*(exp(-up*4.5)*vec3(.018,.062,.070)+exp(-up*15.)*vec3(.050,.062,.045));
+float up=max(al,0.);
+float air=.68+.5*n3(d*6.+1.);
+c+=uG*(exp(-up*4.5)*vec3(.040,.105,.20)*air+exp(-up*20.)*vec3(.235,.089,.035));
 if(uRho>.0005){
  if(a<uRho){vec3 sea=vec3(0);
   if(uG>.001){float dep=max(-al,.0015);vec3 hz=normalize(d-uUp*sa);float ds=min(1./tan(dep),160.);vec2 g=vec2(dot(hz,uE),dot(hz,uN))*ds;
    float wv=n3(vec3(g*5.,uTime*.55))*.6+n3(vec3(g*13.,uTime*.9+9.))*.4;float ff=smoothstep(.012,.09,dep);
-   sea=mix(vec3(.030,.075,.080),vec3(.008,.020,.026),smoothstep(0.,.38,dep));sea*=1.+(wv-.5)*1.1*ff;sea+=exp(-dep*60.)*vec3(.02,.035,.032);}
+   sea=mix(vec3(.036,.078,.135),vec3(.004,.010,.026),smoothstep(0.,.29,dep));
+   sea*=1.+(wv-.5)*1.55*ff;
+   sea+=exp(-dep*28.)*vec3(.17,.07,.028)*(.3+wv*wv);}
   c=mix(vec3(.004,.010,.014),sea,uG)+(1.-uG)*exp(-(uRho-a)*26.)*vec3(.05,.17,.20);}
  else c+=(1.-uG)*exp(-(a-uRho)*22.)*vec3(.06,.20,.23)*smoothstep(0.,.25,uRho);
  if(uG>.001){float zn=atan(dot(d,uE),dot(d,uN));float e=smoothstep(-.15,.55,cos(zn));float lh=(.006+.030*fb(vec3(zn*3.,1.,4.))+.010*n3(vec3(zn*26.,7.,2.)))*e;if(al<lh&&al>-.006*e-.0004)c=mix(c,vec3(.004,.011,.013),uG*step(.001,e));}
@@ -1052,9 +1080,9 @@ c+=(h(vec3(gl_FragCoord.xy,uTime))-.5)/255.;o=vec4(pow(max(c,0.),vec3(.86)),1);}
     );
     st = prog(
       `layout(location=0)in vec3 aP;layout(location=1)in vec3 aV;layout(location=2)in float aM;layout(location=3)in vec3 aC;
-uniform vec3 uCam,uR,uU,uF,uUp;uniform vec2 uK;uniform float uY,uLim,uPx,uG,uRho,uMir,uTime,uSph,uSol,uSh;out vec3 vC;out float vA,vK;
+uniform vec3 uCam,uR,uU,uF,uUp,uDrift;uniform vec2 uK;uniform float uFocal;out vec2 vTrail;uniform float uY,uLim,uPx,uG,uRho,uMir,uTime,uSph,uSol,uSh;out vec3 vC;out float vA,vK;
 void main(){vec3 w=aP+aV*uY,rel=w-uCam;float d=max(length(rel),1e-7);vec3 dir=rel/d;float sa=dot(dir,uUp),m=aM+2.171472*log(max(d,1e-6))-5.;
-gl_Position=vec4(2,2,2,1);gl_PointSize=1.;vC=aC;vA=0.;vK=1.;
+gl_Position=vec4(2,2,2,1);gl_PointSize=1.;vC=aC;vA=0.;vK=1.;vTrail=vec2(0);
 if(gl_VertexID==int(uSol)&&length(uCam)<.004)return;
 if(uRho>.0005&&acos(clamp(-sa,-1.,1.))<uRho)return;
 m+=uG*.16*(1./(max(sa,0.)+.035)-1.);
@@ -1065,10 +1093,32 @@ if(s<=0.)return;
 float z=dot(uF,dir);if(z<=.02)return;
 gl_Position=vec4(dot(uR,dir)*uK.x,dot(uU,dir)*uK.y+uSh*z,0,z);
 float core=min(.80+.27*s+.060*s*s,30.);vK=s>2.6?8.:3.;gl_PointSize=max(2.,core*uPx*vK);
+// Short exposures traced from camera translation, clipped to keep the object legible.
+if(uMir<.5&&s>1.5&&d>0.01){
+ vec3 old=rel+uDrift;float depth=dot(old,uF);
+ if(depth>0.){
+  vec3 shift=old/depth-dir/z;
+  vec2 delta=vec2(dot(shift,uR),-dot(shift,uU))*uFocal;
+  float width=gl_PointSize/vK;
+  vTrail=delta*min(1.,min(14.*uPx,2.4*width)/max(length(delta),.001))/width;
+ }
+}
 float tw=1.+uG*.30*(1.-clamp(sa*1.3,0.,1.))*sin(uTime*(5.+fract(aM*37.)*7.)+aP.x*91.);
 vC=col;vA=(.18+.95*smoothstep(0.,2.4,s))*smoothstep(0.,.25,s)*tw*(uMir>.5?.34:1.);}`,
-      `in vec3 vC;in float vA,vK;out vec4 o;uniform float uMir;void main(){vec2 p=(gl_PointCoord-.5)*vK;if(uMir>.5){p.x*=1.9;p.y*=.55;}float r2=dot(p,p),e=vK*.5;
-float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3 c=mix(vC,vec3(1),clamp(I*I*.7,0.,1.))*I+vC*hl;o=vec4(c*vA,1);}`,
+      `in vec3 vC;in float vA,vK;in vec2 vTrail;out vec4 o;uniform float uMir;
+void main(){
+ vec2 p=(gl_PointCoord-.5)*vK;
+ if(uMir>.5){p.x*=1.9;p.y*=.55;}
+ float r2=dot(p,p),e=vK*.5;
+ float I=exp(-r2*3.2),fade=1.-smoothstep(e*e*.02,e*e,r2);
+ float hl=.16/(.33+r2)*fade*step(4.,vK);
+ float rays=.13*exp(-min(abs(p.x),abs(p.y))*18.-r2*.18)*fade*step(4.,vK);
+ float t=clamp(dot(p,vTrail)/max(dot(vTrail,vTrail),.001),0.,1.);
+ vec2 offset=p-t*vTrail;
+ float trail=.45*exp(-dot(offset,offset)*4.)*(1.-t)*smoothstep(.3,1.6,length(vTrail))*fade;
+ vec3 c=mix(vC,vec3(1),clamp(I*I*.7,0.,1.))*I+vC*(hl+rays+trail);
+ o=vec4(c*vA,1);
+}`,
     );
     vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
@@ -1118,8 +1168,9 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
     H = Math.max(1, innerHeight);
     DPR = Math.min(devicePixelRatio || 1, cap);
     for (const c of [$("gl"), ov]) {
-      c.width = Math.round(W * DPR);
-      c.height = Math.round(H * DPR);
+      const scale = c === ov ? Math.max(1, DPR) : DPR;
+      c.width = Math.max(1, Math.round(W * scale));
+      c.height = Math.max(1, Math.round(H * scale));
     }
   }
   let cap = 2,
@@ -1141,9 +1192,12 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
     F = H / 2 / v;
     B = basis();
     {
-      const k = W <= 700 && !$("card").hidden ? $("card") : $("dock"),
+      const k = !(H <= 520 && W >= 560) && !$("card").hidden ? $("card") : $("dock"),
         g = $("dock").hidden ? H / 2 : (k.getBoundingClientRect().top + H * 0.04) / 2 + H * 0.02;
-      CY += (Math.min(H / 2, g) - CY) * (calm ? 1 : Math.min(1, dt * 3));
+      // Do not push an already high star behind the header when its card opens.
+      const point = grounded && picked >= 0 ? project(pos(picked, cam.y)) : null;
+      const top = point ? CY + 100 - point[1] : 0;
+      CY += (Math.min(H / 2, Math.max(top, g)) - CY) * (calm ? 1 : Math.min(1, dt * 3));
     }
     const sh = 1 - CY / (H / 2);
     const tx = (v * W) / H;
@@ -1181,6 +1235,8 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
     gl.blendFunc(gl.ONE, gl.ONE);
     const u = {
       uCam: cam.p,
+      uDrift: calm || grounded ? [0, 0, 0] : mul(add(cam.p, prev, -1), Math.min(1, .035 / dt)),
+      uFocal: F * DPR,
       uR: B[0],
       uU: B[1],
       uF: B[2],
@@ -1239,9 +1295,10 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
   let hover = -1,
     picked = -1,
     keep = [];
+  const labelHits = [];
   const clear = () => {
-    keep = ["intro", "cap", "dock", "card", "skip", "top"]
-      .flatMap((id) => (id === "top" ? [$("where").parentNode, $("tr")] : [$(id)]))
+    keep = ["intro", "cap", "tabs", "card", "skip", "top", ...(panel ? ["p-" + panel] : [])]
+      .flatMap((id) => (id === "top" ? [$("where"), $("sub"), $("tr"), $("plc"), $("plc2")] : [$(id)]))
       .filter((e) => e.offsetParent !== null || e.getClientRects().length)
       .map((e) => {
         const r = e.getBoundingClientRect();
@@ -1258,7 +1315,7 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
     return S.M[i] + 2.171472 * Math.log(Math.max(1e-6, Math.hypot(x, q, z))) - 5;
   };
   function overlay(t) {
-    cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    cx.setTransform(ov.width / W, 0, 0, ov.height / H, 0, 0);
     cx.clearRect(0, 0, W, H);
     cx.lineCap = "round";
     const [r, u, f] = B,
@@ -1266,6 +1323,7 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
         const q = add(p, cam.p, -1);
         return [dot(q, r), dot(q, u), dot(q, f)];
       };
+    labelHits.length = 0;
     const boxes = keep.slice(),
       /* gap is how far x is from the thing being named, so a name that would run off the right edge can go on its left */
       text = (s, x, y, col, al, size = 15, align = "left", gap = 13) => {
@@ -1292,7 +1350,7 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
     for (const c of D < 4000 ? cons : []) {
       const on = c === sel && !sphere,
         lit = c.lit;
-      if (!on && !lit && !allLines) continue;
+      if (!on && !lit && (!allLines || !started)) continue;
       const P = new Map();
       for (const i of c.ids) {
         const p = pos(i, cam.y);
@@ -1319,8 +1377,8 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
         const g = Math.min(7, L * 0.2) / L;
         const both = lit && lit.has(a) && lit.has(b);
         cx.globalAlpha = thin * (both ? 0.95 : on ? (lit ? 0.2 : 0.62) : sphere ? 0.05 : D > 1 ? 0.055 : 0.19);
-        cx.strokeStyle = both ? "#ffffff" : "#b7d3d6";
-        cx.lineWidth = both ? 1.8 : on ? 1.3 : 1;
+        cx.strokeStyle = both ? "#fff4de" : on ? "#ffcca7" : "#a4caff";
+        cx.lineWidth = both ? 1.8 : on ? 1.25 : 0.85;
         cx.beginPath();
         cx.moveTo(x1 + (x2 - x1) * g, y1 + (y2 - y1) * g);
         cx.lineTo(x2 - (x2 - x1) * g, y2 - (y2 - y1) * g);
@@ -1356,11 +1414,22 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
     if (sphere > 0 && D > sphere) {
       const p = project([0, 0, 0]);
       if (p) {
-        cx.globalAlpha = 0.75;
-        cx.strokeStyle = "#ff9478";
+        const radius = F * Math.tan(Math.asin(sphere / D));
+        if (radius < Math.max(W, H) * 2) {
+          const haze = cx.createRadialGradient(p[0], p[1], 0, p[0], p[1], radius * 1.05);
+          haze.addColorStop(0, "#ffa77905");
+          haze.addColorStop(.8, "#ffa77913");
+          haze.addColorStop(.95, "#ffbc8452");
+          haze.addColorStop(1, "#ffbc8400");
+          cx.globalAlpha = 1;
+          cx.fillStyle = haze;
+          cx.fillRect(0, 0, W, H);
+        }
+        cx.globalAlpha = 0.85;
+        cx.strokeStyle = "#ffb689";
         cx.lineWidth = 1.5;
         cx.beginPath();
-        cx.arc(p[0], p[1], F * Math.tan(Math.asin(sphere / D)), 0, 7);
+        cx.arc(p[0], p[1], radius, 0, 7);
         cx.stroke();
       }
     }
@@ -1397,7 +1466,7 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
         text(D < 1.6e5 ? "Sun" : D < 3e7 ? "Milky Way" : "Home", p[0] + 15, p[1] + 5, "#ff9478", 1, 16);
       }
     }
-    for (const i of [hover, picked]) {
+    for (const i of [started ? hover : -1, picked]) {
       if (i < 0 || i === S.sol) continue;
       const p = project(pos(i, cam.y));
       if (!p || hidden(norm(add(pos(i, cam.y), cam.p, -1)))) continue;
@@ -1407,7 +1476,8 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
       cx.beginPath();
       cx.arc(p[0], p[1], 11, 0, 7);
       cx.stroke();
-      text(label(i), p[0] + 17, p[1] + 5, "#fff", 1, 16);
+      if (text(label(i), p[0] + 17, p[1] + 5, "#fff", 1, 16, "left", 17))
+        labelHits.push({ i, bounds: boxes.at(-1) });
     }
     const spots = [];
     for (const q of farNames) {
@@ -1434,16 +1504,34 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
       if (m < 2.3 && cam.g > 0) m += haze(dot(norm(add(pos(i, cam.y), cam.p, -1)), ZEN));
       if (m < 2.3 && i !== S.sol) c.push([m, i]);
     }
-    c.sort((a, b) => a[0] - b[0]);
+    // Guide the first tap toward the highlighted constellation when possible.
+    const priority = (i) => !started && star0.ids.includes(i) ? 4 : 0;
+    c.sort(([a, i], [b, j]) => (a - priority(i)) - (b - priority(j)));
     let n = 0;
     for (const [, i] of c) {
-      if (n > 11) break;
+      if (n >= (started ? 12 : W < 600 ? 4 : 7)) break;
       const q = pos(i, cam.y);
       if (hidden(norm(add(q, cam.p, -1)))) continue;
       const p = project(q);
       if (!p || p[0] < 0 || p[0] > W || p[1] < 0 || p[1] > H) continue;
-      if (text(label(i), p[0] + 11, p[1] + 5, "#d5e2e4", close ? 0.85 : 0.72)) n++;
-      else continue;
+      if (i === picked || (started && i === hover)) continue;
+      if (!started && (p[1] < 85 || p[1] > H * 0.78)) continue;
+      const beacon = !started && n === 0;
+      const gap = beacon ? 28 : 12;
+      if (!text(label(i), p[0] + gap, p[1] + 5, beacon ? "#ffcea9" : "#dfebff", beacon ? 1 : close ? 0.85 : 0.73, 15, "left", gap)) continue;
+      labelHits.push({ i, bounds: boxes.at(-1) });
+      n++;
+      if (beacon) {
+        const phase = calm ? .3 : (t % 2600) / 2600;
+        cx.strokeStyle = "#ffbf92";
+        cx.lineWidth = 1.2;
+        for (const [radius, alpha] of [[13, .8], [14 + phase * 14, .7 * (1 - phase)]]) {
+          cx.globalAlpha = alpha;
+          cx.beginPath();
+          cx.arc(p[0], p[1], radius, 0, 2 * Math.PI);
+          cx.stroke();
+        }
+      }
       if (close) {
         /* most of these are too dim to stand out, so show where each one is */
         cx.globalAlpha = 0.55;
@@ -1454,7 +1542,7 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
         cx.stroke();
       }
     }
-    if (D < 1)
+    if (started && D < 1)
       for (const k of cons) {
         if (k !== sel && !allLines) continue;
         const q = conCentre(k);
@@ -1530,7 +1618,7 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
     const d = add(cam.p, prev, -1),
       L = len(d);
     moved = d;
-    if (L < 0.02 || !ac || flare || t - lastPass < (len(cam.p) > 3000 ? 170 : 75)) {
+    if (L < 0.02 || !ac || sphere || flare || t - lastPass < (len(cam.p) > 3000 ? 170 : 75)) {
       prev = cam.p.slice();
       return;
     }
@@ -1642,7 +1730,7 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
     const ly = 10 ** (Math.abs(aim - seen) < 0.002 ? aim : seen),
       ago = far.lightAge(ly / LY / 1e6);
     const head = onGround()
-      ? PLACE.full
+      ? (W < 560 ? PLACE.short : PLACE.full)
       : D < 0.02
         ? cam.rho > 0
           ? "Leaving Earth"
@@ -1747,6 +1835,12 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
     else cardButtons();
   }
   function showCard(i) {
+    if (picked !== i) {
+      $("card").classList.remove("expanded");
+      $("facts").textContent = "More details";
+      $("facts").setAttribute("aria-expanded", "false");
+      $("card").scrollTop = 0;
+    }
     picked = i;
     cardYear = Math.floor(cam.y);
     const c = $("card"),
@@ -1793,8 +1887,30 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
             : `Gives off ${l < 0.001 ? "less than 0.1" : (l * 100).toFixed(l < 0.01 ? 2 : 0)}% of the Sun's visible light.`,
       );
     }
+    // Keep the light travel time visible. The physical details are optional.
+    const main = far.is(i) ? 2 : b.children.length > 3 ? 2 : 1;
+    for (const para of [...b.children].slice(main)) para.className = "extra";
+    $("facts").hidden = b.children.length <= main;
+    const group = groupOf(i);
+    $("ensemble").hidden = !group;
+    if (group) $("ensemble").textContent = "Play " + group.name;
     cardButtons();
   }
+  const groupOf = (i) => i < 0 || far.is(i) ? null : cons.find((c) => c.ids.includes(i));
+  $("facts").onclick = () => {
+    const expanded = $("card").classList.toggle("expanded");
+    $("facts").textContent = expanded ? "Less detail" : "More details";
+    $("facts").setAttribute("aria-expanded", expanded);
+  };
+  $("ensemble").onclick = () => {
+    const c = groupOf(picked);
+    if (!c) return;
+    showCard(-1);
+    stopMusic();
+    tab("con");
+    choose(c);
+    $("flash").click();
+  };
   function farCard(i, p) {
     const mpc = far.mpcOf(i),
       ly = mpc * LY * 1e6,
@@ -1838,15 +1954,20 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
     $("yr").value = clamp(y - (nowYear - 2000), -1e5, 1e5);
     $("yo").textContent = yearName(y + 2000);
   }
-  const tabs = [...document.querySelectorAll("#tabs [data-p]")];
+  const tabs = [...document.querySelectorAll("[data-p]")];
+  let panel = "";
   function tab(p) {
+    panel = p;
     for (const b of tabs) {
-      const on = b.dataset.p === p;
-      b.setAttribute("aria-pressed", on);
-      $("p-" + b.dataset.p).hidden = !on;
+      const key = b.dataset.p, on = key === p;
+      b.setAttribute("aria-pressed", on || (!p && key === "star"));
+      b.setAttribute("aria-expanded", on);
+      $("p-" + key).hidden = !on;
     }
     if (p !== "out") endFlash();
     if (p !== "light" && !flare) {
+      $("msg").setAttribute("aria-live", "off");
+      $("msg").textContent = "Try a birthday or an anniversary. The date stays on this device.";
       setSphere(0);
       if (navId === lightNav) takeOver();
     }
@@ -1864,9 +1985,15 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
         new Promise((r) => {
           pulse(c, false, l).done = () => r(ok());
         });
+    stopMusic();
+    showCard(-1);
+    $("dock").hidden = true;
     touring = true;
-    $("skip").textContent = "Skip the tour";
-    $("skip").hidden = false;
+    if (!onGround() || dot(cam.f, groundLook()) < 0.98 || Math.abs(cam.fov - 72) > 2) {
+      say("Returning to tonight’s sky.");
+      if (!(await goHome()) || !ok()) return;
+    }
+
     choose(c);
     const d = norm(conCentre(c));
     say(`${PLACE.short}, 9 pm tonight. ${c.name} is in the ${compass(az(d))}.`);
@@ -1898,10 +2025,13 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
     touring = false;
     $("skip").hidden = true;
     $("dock").hidden = false;
-    $("allout").focus({ preventScroll: true });
-    say(`Your turn. ${TAP} any star to hear it, or ${onGround() ? "leave Earth and go" : "keep going,"} all the way out.`);
+    tab("");
+    if (document.activeElement === $("skip") || document.activeElement === $("free"))
+      $("tabs").firstElementChild.focus({ preventScroll: true });
+    say("");
   }
   const TAP = matchMedia("(pointer:coarse)").matches ? "Tap" : "Click";
+  $("hint").textContent = TAP + " any star to hear its light.";
   let started = false;
   function begin(how) {
     /* browsers allow sound only after a click or a key, so a visit that starts with a pinch gets it at the first of those */
@@ -1909,8 +2039,11 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
     started = true;
     $("intro").hidden = true;
     $("play").hidden = false;
-    $("tr").hidden = false;
+    $("plc2").hidden = true;
+    $("plc").hidden = $("home").hidden = $("time").hidden = false;
     if (how === "tour") {
+      $("skip").textContent = "Skip the tour";
+      $("skip").hidden = false;
       tour();
       $("skip").focus({ preventScroll: true });
       return;
@@ -1918,11 +2051,15 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
     choose(star0);
     endTour();
     if (how === "out") allOut();
+    if (how === "free") say(`${TAP} a star to play it. Drag to look around.`);
   }
 
-  $("start").onclick = () => begin("out");
-  $("tour").onclick = () => begin("tour");
-  $("free").onclick = () => begin("free");
+  $("start").onclick = () => !started && begin("out");
+  $("tour").onclick = () => {
+    tab("");
+    begin("tour");
+  };
+  $("free").onclick = () => !started && begin("free");
   $("skip").onclick = () => {
     if (outOn) {
       stopOut();
@@ -1941,7 +2078,7 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
     initAudio();
     if (out) out.gain.setTargetAtTime(soundOn ? 0.8 : 0, ac.currentTime, 0.05);
     $("snd").setAttribute("aria-pressed", soundOn);
-    $("snd").textContent = soundOn ? "Sound on" : "Sound off";
+    $("snd").title = soundOn ? "Mute" : "Turn sound on";
   };
   $("abt").onclick = () => {
     $("about").showModal();
@@ -2037,6 +2174,7 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
       if (!pulses.length) silence();
     }
     paintLoop();
+    paintStop();
   };
   $("side").onclick = () => {
     setSphere(0);
@@ -2216,41 +2354,79 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
     };
     s();
   };
-  const today = new Float32Array(CAP);
+  // A civil date is a whole day, independent of the time zone or daylight saving.
+  const localDate = (d) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+  const dayMS = 86400000, yearMS = 365.25 * dayMS;
+  const formatDay = (ms) => new Date(ms).toLocaleDateString("en-US", {
+    month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
+  });
+  function updateDateLimits() {
+    const date = new Date();
+    $("by").max = date.getFullYear();
+    date.setDate(date.getDate() - 1);
+    $("eventDate").max = localDate(date);
+  }
+  $("precision").onclick = () => {
+    const exact = $("eventDate").hidden;
+    const year = $("by"), date = $("eventDate");
+    if (!exact && date.value) year.value = date.value.slice(0, 4);
+    if (exact && date.value && +date.value.slice(0, 4) !== +year.value) date.value = "";
+    year.hidden = year.disabled = exact;
+    date.hidden = date.disabled = !exact;
+    $("precision").textContent = exact ? "Year only" : "Exact date";
+    $("dateLabel").htmlFor = exact ? date.id : year.id;
+    (exact ? date : year).focus();
+  };
+  $("lightForm").onsubmit = (event) => {
+    event.preventDefault();
+    light();
+  };
   function light() {
-    const id = ++lightId,
-      mine = journey(),
-      y = clamp(Math.round(+$("by").value || 1969), 1000, NOW.getFullYear());
+    const exact = !$("eventDate").hidden,
+      y = +$("by").value,
+      now = Date.parse(localDate(new Date())),
+      start = exact ? $("eventDate").valueAsNumber
+        : y === new Date().getFullYear() ? (Date.UTC(y, 0, 1) + now) / 2
+        : Date.UTC(y, 6, 1),
+      stamp = exact ? formatDay(start) : String(y),
+      ly = (now - start) / yearMS,
+      R = ly / LY;
+    if (ly <= 0) {
+      $("msg").textContent = "Choose a date before today so the light has time to travel.";
+      return;
+    }
+    const id = ++lightId, mine = journey();
     lightNav = navId;
-    $("by").value = y;
     stopLoops();
     yRun++;
     setYear(TODAY);
     showCard(-1);
-    const R = Math.max(nowYear - y - 0.5, 0.5) / LY,
-      ly = R * LY;
-    let n = 0,
-      b = -1,
-      bd = 1e9;
+    const stars = [];
+    let b = -1, bd = Infinity;
     for (let i = 0; i < S.n; i++) {
       if (i === S.sol || S.est[i]) continue;
-      const d = (today[i] = distSun(i));
-      if (d < R) n++;
+      const d = distSun(i);
+      if (d < R) stars.push({ i, d });
       const m = S.M[i] + 5 * Math.log10(d / 10);
-      /* prefer a star with a proper name when it is nearly as good a match */
-      const g = Math.abs(d - R) + (/ [A-Z][A-Za-z]{2}$/.test(S.name[i]) ? R * 0.03 : 0);
-      if (m < 5.2 && S.name[i] && g < bd) {
-        bd = g;
+      const gap = Math.abs(d - R) + (/ [A-Z][a-z]{2}$/.test(S.name[i]) ? R * 0.03 : 0);
+      if (m < 5.2 && S.name[i] && gap < bd) {
+        bd = gap;
         b = i;
       }
     }
+    stars.sort((a, b) => a.d - b.d);
     setMode("look");
-    setSphere(1e-3);
-    $("msg").textContent = "";
-    say(`Light that left Earth in ${y} is now about ${ly < 1.5 ? "1 light-year" : fmt(ly) + " light-years"} out.`);
+    setSphere(Math.min(R, 1e-5));
+    const distance = (years) => years < 1
+      ? fmt(years * 365.25) + (Math.round(years * 365.25) === 1 ? " light-day" : " light-days")
+      : (years < 100 ? years.toFixed(1) : fmt(years)) + " light-years";
+    const msg = $("msg");
+    msg.setAttribute("aria-live", "off");
+    msg.textContent = "Watch the light spread from Earth.";
+    say(`Light from ${stamp}  ·  ${distance(ly)} today`);
     const dir = len(cam.p) > 1 ? norm(cam.p) : mul(cam.f, -1);
     leave(1800)
-      .then((ok) => ok && mine() && goTo(mul(dir, Math.max(R * 2.7, 4)), [0, 0, 0], 4200))
+      .then((ok) => ok && mine() && goTo(mul(dir, Math.max(R * (H > W ? 3.6 : 2.7), 0.008)), [0, 0, 0], 4200))
       .then((ok) => {
         if (ok && mine()) {
           setFocus([0, 0, 0], "Sun");
@@ -2258,49 +2434,49 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
         }
       });
     const t0 = performance.now() + (calm ? 0 : 2600);
-    let last = 0;
+    let next = 0, last = -Infinity, lastNamed = "";
     const grow = () => {
       if (id !== lightId) return;
       const t = performance.now(),
-        k = clamp((t - t0) / (calm ? 1 : 6000), 0, 1),
-        r0 = sphere,
-        r = Math.max(R * k, 1e-3);
+        k = clamp((t - t0) / (calm ? 1 : 7000), 0, 1),
+        r = Math.max(R * k, 1e-7);
       setSphere(r);
-      if (ac && t - last > 90 && k > 0) {
-        let c = -1,
-          m = 99;
-        for (let i = 0; i < S.n; i++) {
-          const q = today[i];
-          if (q >= r0 && q < r && S.M[i] < m && i !== S.sol) {
-            m = S.M[i];
-            c = i;
-          }
+      if (k > 0 && (t - last >= 110 || k === 1)) {
+        let hit = -1;
+        while (next < stars.length && stars[next].d <= r) {
+          const { i } = stars[next++];
+          if (hit < 0 || S.M[i] < S.M[hit]) hit = i;
+          if (S.name[i] && !/^[0-9]/.test(S.name[i]))
+            lastNamed = label(i) + " at " + distance(distSun(i) * LY);
         }
-        if (c >= 0) {
-          tone(c, 0, 0.4);
-          if (m < 4) rings.push({ i: c, t, b: 0.4 });
-          last = t;
+        if (hit >= 0 && !calm) {
+          tone(hit, 0, 0.38);
+          rings.push({ i: hit, t, b: 0.46 });
         }
+        const elapsed = start + (now - start) * k;
+        msg.textContent = `${formatDay(elapsed)}  ·  ${distance(ly * k)}  ·  ${fmt(next)} ${next === 1 ? "star" : "stars"}` +
+          (lastNamed ? "  ·  Passed " + lastNamed : "");
+        last = t;
       }
       if (k < 1) requestAnimationFrame(grow);
       else report();
     };
     const report = () => {
-      const e = $("msg");
-      e.textContent = n
-        ? `It has reached ${fmt(n)} of the stars in this catalog.`
-        : "It has not reached another star yet. The nearest is a little over 4 light-years away.";
+      const n = stars.length;
+      msg.setAttribute("aria-live", "polite");
+      msg.textContent = n
+        ? `Your light has reached ${fmt(n)} ${n === 1 ? "star" : "stars"} in this catalog. `
+        : "Your light hasn’t reached another star. The nearest is just over 4 light-years away. ";
       if (b < 0 || !n) return;
       const d = distSun(b) * LY,
-        q = norm(pos(b, cam.y)),
-        a = alt(q),
         go = document.createElement("button");
-      e.append(
-        ` The closest naked-eye match is ${label(b)}, ${d < 20 ? d.toFixed(1) : fmt(d)} light-years away: the light it shows you tonight left it in about ${yearName(nowYear - d)}.${a > 10 ? ` At 9 pm in ${PLACE.short} it is in the ${compass(az(q))}, ${Math.round(a)}° up.` : ""} `,
-      );
+      msg.append(`${label(b)} is ${distance(d)} away. Your light ${d < ly ? "passed it around" : "will reach it around"} ${yearName(new Date(start + d * yearMS).getUTCFullYear())}. `);
+      const direction = norm(pos(b, TODAY)), elevation = alt(direction);
+      if (elevation > 10)
+        msg.append(`At 9 pm in ${PLACE.short}, look ${compass(az(direction))}, ${Math.round(elevation)}° up. `);
       go.textContent = "Fly to " + label(b);
       go.onclick = () => visit(b);
-      e.append(go);
+      msg.append(go);
     };
     grow();
   }
@@ -2436,6 +2612,7 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
       for (let k = from; k < far.STOPS.length; k++) {
         const q = far.STOPS[k],
           [fly, read, act] = PLAN[q.id];
+        $("chapter").textContent = `${k + 1} / ${far.STOPS.length}   ·   ${q.name}`;
         say("");
         for (let n = 0; k > 1 && !far.ready && !farFailed && n < 100; n++) if (!(await rest(200))) return;
         if (k > 1 && !outReady()) return;
@@ -2447,6 +2624,7 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
       say("Anyone, anywhere, would see a shell of light like this one around them.");
       if (!(await rest(7000))) return;
       say("");
+      $("chapter").textContent = "Returning to Earth";
       if ((await goHome()) && id === outId)
         say(`${PLACE.short}, 9 pm tonight. Half of all that is above you now. The other half is under your feet.`);
     } finally {
@@ -2461,11 +2639,9 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
     $("marks").prepend(b);
   }
   $("allout").onclick = allOut;
-  $("bgo").onclick = light;
-  $("by").onkeydown = (e) => {
-    if (e.key === "Enter") light();
-  };
   $("home").onclick = () => {
+    if (touring) $("skip").click();
+    tab("");
     stopOut();
     yRun++;
     endFlash();
@@ -2477,8 +2653,11 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
     b.onclick = () => {
       stopOut();
       say("");
-      tab(b.dataset.p);
-      if (b.dataset.p === "time") timeView();
+      if (touring) $("skip").click();
+      const key = b.dataset.p, cardOpen = picked >= 0;
+      if (key !== "time") showCard(-1);
+      tab(panel === key && !cardOpen ? "" : key);
+      if (panel === "time") timeView();
       else yRun++;
     };
 
@@ -2487,8 +2666,15 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
   let dragging = false,
     travel = 0,
     pinch = 0;
-  ov.addEventListener("pointerdown", (e) => {
-    ov.setPointerCapture(e.pointerId);
+  // A pinch across the opening text can put one finger on a button. Track both
+  // fingers there, keeping ordinary one-finger button activation native.
+  const skyPointer = (e) => e.target === ov || (!started && e.pointerType === "touch" && $("intro").contains(e.target));
+  let multi = false;
+  addEventListener("pointerdown", (e) => {
+    if (!skyPointer(e)) return;
+    if (e.target === ov) ov.setPointerCapture(e.pointerId);
+    if (!pts.size) multi = false;
+    else multi = true;
     pts.set(e.pointerId, [e.clientX, e.clientY]);
     travel = 0;
     pinch = 0;
@@ -2498,10 +2684,10 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
       ov.classList.add("drag");
     }
   });
-  ov.addEventListener("pointermove", (e) => {
+  addEventListener("pointermove", (e) => {
     const p = pts.get(e.pointerId);
     if (!p) {
-      if (started && !touring && e.pointerType === "mouse") want = [e.clientX, e.clientY];
+      if (e.target === ov && !touring && e.pointerType === "mouse") want = [e.clientX, e.clientY];
       return;
     }
     const dx = e.clientX - p[0],
@@ -2516,27 +2702,52 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
       pinch = d;
       return;
     }
-    if (touring || !started) return;
-    if (travel < 4) return;
+    if (touring || multi || e.target !== ov || travel < 5) return;
+    if (!started) {
+      if ($("free").disabled || travel < 10) return;
+      begin("pinch");
+      dragging = true;
+      ov.classList.add("drag");
+    }
     steer(-dx / F, dy / F);
   });
+  // Pick in the original view, before the new controls can shift the projection.
+  function pointAt(x, y, rad) {
+    const hit = labelHits.find(({ bounds: [l, t, r, b] }) => x >= l && x <= r && y >= t && y <= b);
+    return hit?.i ?? pick(x, y, rad);
+  }
+  function playPoint(x, y, rad) {
+    const first = !started, i = pointAt(x, y, rad);
+    if (first && (i < 0 || $("free").disabled)) return;
+    if (first) begin("star");
+    if (outOn) $("skip").click();
+    if (!panel && !pulses.length) say("");
+    showCard(i);
+    if (i < 0) return;
+    tone(i);
+    rings.push({ i, t: performance.now(), b: 0.6 });
+    const c = groupOf(i);
+    if (!first || !c) return;
+    choose(c);
+    // A short reply uses real visible members, ordered by their light travel times.
+    const ids = c.ids.filter((j) => {
+      if (j === i || S.est[j]) return false;
+      const point = project(pos(j, cam.y));
+      return point && point[0] > 0 && point[0] < W && point[1] > 0 && point[1] < H && !hidden(norm(pos(j, cam.y)));
+    }).sort((a, b) => appMag(a) - appMag(b)).slice(0, 4);
+    if (ids.length) pulse({ ...c, ids }, false, 2.4, 0.52, 0.38);
+  }
   const up = (e) => {
     const had = pts.delete(e.pointerId);
     if (!pts.size) {
       dragging = false;
       ov.classList.remove("drag");
     }
-    if (had && e.type === "pointerup" && travel < 6 && started && !touring) {
-      const i = pick(e.clientX, e.clientY, e.pointerType === "mouse" ? 14 : 26);
-      if (i >= 0) {
-        showCard(i);
-        tone(i);
-        rings.push({ i, t: performance.now(), b: 0.6 });
-      } else showCard(-1);
-    }
+    if (had && e.target === ov && e.type === "pointerup" && travel < 6 && !touring && !multi)
+      playPoint(e.clientX, e.clientY, e.pointerType === "mouse" ? 14 : 26);
   };
-  ov.addEventListener("pointerup", up);
-  ov.addEventListener("pointercancel", up);
+  addEventListener("pointerup", up);
+  addEventListener("pointercancel", up);
   let want = null;
   function steer(x, y) {
     takeOver();
@@ -2615,7 +2826,10 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
       /* Chrome, Edge and Firefox report a trackpad pinch as scrolling with Ctrl held, in steps an eighth the size of Safari's.
          A big step is a mouse wheel turned with Ctrl held, and stays as it is. */
       if (e.ctrlKey) pinched(Math.abs(d) < 50 ? d * 8 : d);
-      else if (started && !touring) zoom(d);
+      else if (!touring && !$("free").disabled && d) {
+        if (!started) begin("pinch");
+        zoom(d);
+      }
     },
     { passive: false },
   );
@@ -2635,6 +2849,10 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
       if (!$("skip").hidden) $("skip").click();
       else if (!$("stop").hidden) stopMusic();
       else if (!$("card").hidden) showCard(-1);
+      else if (panel) {
+        tab("");
+        say("");
+      }
       return;
     }
     if (
@@ -2673,10 +2891,11 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
     requestAnimationFrame(frame);
     dt = clamp((t - last) / 1000, 0.001, 0.1);
     last = t;
-    if (document.visibilityState === "visible" && started) {
+    if (document.visibilityState === "visible") {
       slow = dt > 0.045 ? slow + 1 : Math.max(0, slow - 1);
-      if (slow > 40 && cap > 1) {
-        cap = 1;
+      if (slow > 18 && cap > 0.7) {
+        // Keep labels sharp while scaling back the WebGL layer on slow devices.
+        cap = DPR > 1 ? 1 : 0.7;
         slow = 0;
         size();
       }
@@ -2707,7 +2926,7 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
       ov.classList.remove("hit");
     }
     if (want && !dragging) {
-      hover = pick(want[0], want[1], 12);
+      hover = pointAt(want[0], want[1], 12);
       ov.classList.toggle("hit", hover >= 0);
       want = null;
     }
@@ -2779,8 +2998,8 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
   }
   function paintPlace() {
     $("where").textContent = PLACE.full;
-    $("intro-sky").textContent = `Tonight's sky over ${PLACE.short}`;
-    $("home").textContent = `Back to ${PLACE.short}`;
+    $("home").title = `Back to ${PLACE.short}`;
+    $("home").setAttribute("aria-label", $("home").title);
   }
   /* move to a new place; on the ground, the sky wheels round to its new position */
   function setPlace(p) {
@@ -2802,10 +3021,12 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
       $("sub").textContent = dateText;
       return;
     }
+    tab("");
+    showCard(-1);
+    say("");
     if (!moveGround) return void goHome();
     journey();
     stopLoops();
-    showCard(-1);
     const Z1 = ZEN,
       N1 = NORTH,
       f0 = cam.f,
@@ -2949,6 +3170,7 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
     if (document.visibilityState !== "visible" || !star0) return;
     const was = nine;
     tonight();
+    updateDateLimits();
     if (nine === was) return;
     if (!started) $("sub").textContent = dateText;
     if (grounded) cam.U = ZEN;
@@ -3001,7 +3223,7 @@ float I=exp(-r2*3.2),hl=.13/(.30+r2)*smoothstep(e*e,e*e*.02,r2)*step(4.,vK);vec3
     if (broken) return;
     placeData = await (await get("places.json")).json();
     startPlace();
-    $("by").max = NOW.getFullYear();
+    updateDateLimits();
     const list = await (await get("constellations.json")).json();
     const res = await get("stars.csv");
     if (!res.ok) throw new Error("stars.csv " + res.status);
