@@ -1,0 +1,36 @@
+// !$*UTF8*$!
+{
+ archiveVersion = 1;
+ classes = {};
+ objectVersion = 56;
+ objects = {
+  FFFFFFFFFFFFFFFFFFFFFFF1 = {isa = PBXProject; buildConfigurationList = FFFFFFFFFFFFFFFFFFFFFFF2; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base); mainGroup = FFFFFFFFFFFFFFFFFFFFFFF3; productRefGroup = FFFFFFFFFFFFFFFFFFFFFFF4; projectDirPath = ""; projectRoot = ""; targets = (FFFFFFFFFFFFFFFFFFFFFFF5,); };
+  FFFFFFFFFFFFFFFFFFFFFFF2 = {isa = XCConfigurationList; buildConfigurations = (FFFFFFFFFFFFFFFFFFFFFFFA,FFFFFFFFFFFFFFFFFFFFFFFB,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+  FFFFFFFFFFFFFFFFFFFFFFF3 = {isa = PBXGroup; children = (FFFFFFFFFFFFFFFFFFFFFFF6,FFFFFFFFFFFFFFFFFFFFFFF4,); sourceTree = "<group>"; };
+  FFFFFFFFFFFFFFFFFFFFFFF4 = {isa = PBXGroup; children = (FFFFFFFFFFFFFFFFFFFFFFF7,); name = Products; sourceTree = "<group>"; };
+  FFFFFFFFFFFFFFFFFFFFFFF5 = {isa = PBXNativeTarget; buildConfigurationList = FFFFFFFFFFFFFFFFFFFFFFF8; buildPhases = (FFFFFFFFFFFFFFFFFFFFFFFE,FFFFFFFFFFFFFFFFFFFFFFFF,FFFFFFFFFFFFFFFFFFFFFF10,FFFFFFFFFFFFFFFFFFFFFF11,); buildRules = (); dependencies = (); name = FarOut; productName = FarOut; productReference = FFFFFFFFFFFFFFFFFFFFFFF7; productType = "com.apple.product-type.application"; };
+  FFFFFFFFFFFFFFFFFFFFFFF6 = {isa = PBXGroup; path = App; sourceTree = "<group>"; children = (FFFFFFFFFFFFFFFFFFFFFF1E,FFFFFFFFFFFFFFFFFFFFFF1F,FFFFFFFFFFFFFFFFFFFFFF20,FFFFFFFFFFFFFFFFFFFFFF21,FFFFFFFFFFFFFFFFFFFFFF22,FFFFFFFFFFFFFFFFFFFFFF23,); };
+  FFFFFFFFFFFFFFFFFFFFFFF7 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FarOut.app; sourceTree = BUILT_PRODUCTS_DIR; };
+  FFFFFFFFFFFFFFFFFFFFFFF8 = {isa = XCConfigurationList; buildConfigurations = (FFFFFFFFFFFFFFFFFFFFFFFC,FFFFFFFFFFFFFFFFFFFFFFFD,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+  FFFFFFFFFFFFFFFFFFFFFFFA = {isa = XCBuildConfiguration; name = Debug; buildSettings = { SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 16.0; CLANG_ENABLE_MODULES = YES; ENABLE_USER_SCRIPT_SANDBOXING = NO; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; };};
+  FFFFFFFFFFFFFFFFFFFFFFFB = {isa = XCBuildConfiguration; name = Release; buildSettings = { SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 16.0; CLANG_ENABLE_MODULES = YES; ENABLE_USER_SCRIPT_SANDBOXING = NO; SWIFT_COMPILATION_MODE = wholemodule; };};
+  FFFFFFFFFFFFFFFFFFFFFFFC = {isa = XCBuildConfiguration; name = Debug; buildSettings = { ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = App/Info.plist; MARKETING_VERSION = 1.0; PRODUCT_BUNDLE_IDENTIFIER = com.rskilpatrick.farout; PRODUCT_NAME = FarOut; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SUPPORTS_MACCATALYST = NO; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks"; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; };};
+  FFFFFFFFFFFFFFFFFFFFFFFD = {isa = XCBuildConfiguration; name = Release; buildSettings = { ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = App/Info.plist; MARKETING_VERSION = 1.0; PRODUCT_BUNDLE_IDENTIFIER = com.rskilpatrick.farout; PRODUCT_NAME = FarOut; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SUPPORTS_MACCATALYST = NO; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks"; SWIFT_COMPILATION_MODE = wholemodule; };};
+  FFFFFFFFFFFFFFFFFFFFFFFE = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (FFFFFFFFFFFFFFFFFFFFFF14,FFFFFFFFFFFFFFFFFFFFFF15,FFFFFFFFFFFFFFFFFFFFFF16,); runOnlyForDeploymentPostprocessing = 0; };
+  FFFFFFFFFFFFFFFFFFFFFFFF = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+  FFFFFFFFFFFFFFFFFFFFFF10 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (FFFFFFFFFFFFFFFFFFFFFF17,FFFFFFFFFFFFFFFFFFFFFF18,); runOnlyForDeploymentPostprocessing = 0; };
+  FFFFFFFFFFFFFFFFFFFFFF11 = {isa = PBXShellScriptBuildPhase; alwaysOutOfDate = 1; buildActionMask = 2147483647; files = (); inputPaths = (); name = "Bundle the offline sky"; outputPaths = ("$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Sky.html",); runOnlyForDeploymentPostprocessing = 0; shellPath = /bin/sh; shellScript = "set -eu\n/usr/bin/python3 \"$SRCROOT/../tools/build_single_file.py\" \"$SCRIPT_OUTPUT_FILE_0\" --ios\n"; };
+  FFFFFFFFFFFFFFFFFFFFFF1E = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+  FFFFFFFFFFFFFFFFFFFFFF14 = {isa = PBXBuildFile; fileRef = FFFFFFFFFFFFFFFFFFFFFF1E; };
+  FFFFFFFFFFFFFFFFFFFFFF1F = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkyController.swift; sourceTree = "<group>"; };
+  FFFFFFFFFFFFFFFFFFFFFF15 = {isa = PBXBuildFile; fileRef = FFFFFFFFFFFFFFFFFFFFFF1F; };
+  FFFFFFFFFFFFFFFFFFFFFF20 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sensors.swift; sourceTree = "<group>"; };
+  FFFFFFFFFFFFFFFFFFFFFF16 = {isa = PBXBuildFile; fileRef = FFFFFFFFFFFFFFFFFFFFFF20; };
+  FFFFFFFFFFFFFFFFFFFFFF21 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+  FFFFFFFFFFFFFFFFFFFFFF17 = {isa = PBXBuildFile; fileRef = FFFFFFFFFFFFFFFFFFFFFF21; };
+  FFFFFFFFFFFFFFFFFFFFFF22 = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+  FFFFFFFFFFFFFFFFFFFFFF18 = {isa = PBXBuildFile; fileRef = FFFFFFFFFFFFFFFFFFFFFF22; };
+  FFFFFFFFFFFFFFFFFFFFFF23 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+ };
+ rootObject = FFFFFFFFFFFFFFFFFFFFFFF1;
+}

@@ -1,0 +1,71 @@
+<style>
+  body { -webkit-user-select: none; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+  body input { -webkit-user-select: text; }
+  body #ui.ui, #live {
+    padding: max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right))
+      max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  }
+  #solar #solar-inner { padding: max(14px,env(safe-area-inset-top)) max(4%,env(safe-area-inset-right))
+      max(10px,env(safe-area-inset-bottom)) max(4%,env(safe-area-inset-left)); }
+  #intro #point { margin-top: 12px; color: var(--sun); background: #0a1428be; height: 44px; font-size: 16px; }
+  #top #ios-tools { color: var(--sun); }
+  #abt, #install, #app-about { display:none !important; }
+  #ios-sheet { width: min(410px,calc(100% - 24px)); padding: 20px; }
+  #ios-sheet header, #ios-sheet .setting, #saved-list .saved-row {
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+  }
+  #ios-sheet h2 { margin: 0; }
+  #ios-sheet h3 { margin-top: 22px; color:var(--sun); }
+  #ios-sheet p, #saved-list small { font-size: 15px; color:var(--dim); }
+  #ios-sheet #tools-x { border-radius:50%; width:44px; padding:0; font-size:25px; }
+  #ios-sheet #follow { width:100%; margin: 18px 0 8px; }
+  #ios-sheet .setting { width:100%; border:0; border-radius:0; border-bottom:1px solid var(--line); background:none; padding:7px 0; min-height:52px; }
+  #ios-sheet .setting::after { content:"Off"; color:var(--dim); }
+  #ios-sheet .setting[aria-pressed=true]::after { content:"On"; color:var(--sun); }
+  #ios-info { margin-top:16px; width:100%; }
+  #saved-list button { background:none; text-align:left; padding:5px 8px; border:none; }
+  #saved-list button:first-child { flex:1; white-space:normal; }
+  #saved-list small { display:block; }
+  #saved-list button:last-child { min-width:44px; text-align:center; font-size:22px; }
+  #saved-list .saved-row { border-bottom:1px solid var(--line); }
+  .bookmark { color: var(--sun); }
+  #save-card { border:0; background:none; min-height:34px; }
+  #share-light { margin-top:8px; }
+  #live { position:fixed; inset:0; display:flex; flex-direction:column; justify-content:space-between; z-index:5;
+    touch-action:none; text-align:center; text-shadow:var(--clear);
+    background:linear-gradient(#040812dd,transparent 25%,transparent 68%,#040812ec); }
+  #live .row { justify-content:space-between; padding:6px; }
+  #live b { font-weight:500; color:var(--sun); }
+  #live #direction { font-variant-numeric:tabular-nums; }
+  #live #aim { position:absolute; inset:50% auto auto 50%; transform:translate(-50%,-50%);
+    height:40px; width:40px; border:1px solid var(--sun); border-radius:50%; box-shadow:0 0 12px #ffbf8933; }
+  #aim::before, #aim::after { content:""; position:absolute; background:var(--sun); top:50%; left:50%; width:6px; height:1px; transform:translate(-50%,-50%); }
+  #aim::after { transform:translate(-50%,-50%) rotate(90deg); }
+  #live-output { font-size:20px; }
+  #identify { border-radius:26px; padding-inline:22px; margin:12px auto; }
+  body:has(#live:not([hidden])) #ui { visibility:hidden; }
+  html.night #gl, html.night #over, html.night #ui, html.night dialog, html.night #live {
+    filter: grayscale(1) sepia(1) saturate(18) hue-rotate(310deg) brightness(.73);
+  }
+  @media(max-height:540px) {
+    #intro #point { display:none; }
+    #intro { margin-bottom:1vh; }
+    #live-output { font-size:16px; }
+    #solar #solar-inner { padding-block: max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-bottom)); }
+  }
+</style>
+<dialog id="ios-sheet" aria-labelledby="tools-name">
+  <header><h2 id="tools-name">Sky tools</h2><button id="tools-x" aria-label="Close sky tools" autofocus>×</button></header>
+  <button id="follow" class="go">Point at the sky</button>
+  <p>Use your location and compass to see the sky right now. No camera needed.</p>
+  <button class="setting" id="night" aria-pressed="false">Red night mode</button>
+  <button class="setting" id="haptics" aria-pressed="true">Haptic feedback</button>
+  <h3>Favorites</h3>
+  <div id="saved-list"></div>
+  <button id="ios-info">About Far Out &amp; credits</button>
+</dialog>
+<section id="live" hidden aria-label="Live sky">
+  <div class="row"><b>Live sky</b><span id="direction"></span><button id="end-live">Done</button></div>
+  <div id="aim" aria-hidden="true"></div>
+  <div><div id="live-output" role="status"></div><button id="identify" class="go" disabled>Identify &amp; hear</button></div>
+</section>

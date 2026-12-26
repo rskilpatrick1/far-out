@@ -16,6 +16,7 @@ DATA = ("places.json", "cities.csv", "constellations.json", "stars.csv", "galaxi
 CODE = ("far.js", "planets.js", "sky.js")
 IMAGE = "oldest-light.png"
 html = read("index.html")
+ios = "--ios" in sys.argv[2:]
 # An offline file is self-contained. Installation is only offered over HTTPS.
 html = re.sub(r"    <!-- app:head -->.*?<!-- /app:head -->\n", "", html, flags=re.S)
 
@@ -37,6 +38,19 @@ if fonts != 2 or html.count(tag) != 1:
     sys.exit("index.html has changed: could not find the two fonts and the script tags")
 if "</script" in "".join(map(read, CODE + DATA)):
     sys.exit("a file contains a closing script tag and cannot be packed")
-html = html.replace(tag, data + "".join(f"<script>\n{read(name)}</script>\n" for name in CODE))
+def script(name):
+    code = read(name)
+    if ios and name == "sky.js":
+        slot = "/* bundled device controls */"
+        if code.count(slot) != 1:
+            raise SystemExit("Missing device controls slot")
+        code = code.replace(slot, read("ios/device.js"))
+    return f"<script>\n{code}</script>\n"
+
+
+if ios:
+    html = html.replace("width=device-width,initial-scale=1", "width=device-width,initial-scale=1,viewport-fit=cover")
+    html = html.replace(tag, read("ios/controls.html") + "\n" + tag)
+html = html.replace(tag, data + "".join(script(name) for name in CODE))
 out.write_text(html, encoding="utf-8")
 print(f"wrote {out} ({out.stat().st_size / 1e6:.1f} MB)")

@@ -5,7 +5,7 @@
   /* Where the page opens when the visitor's time zone is this one, or is unknown. Everyone else starts in the
      largest city in their own time zone, and anyone can choose a place, which this browser then remembers. */
   const HOME = { short: "Newport", full: "Newport, Rhode Island", lat: 41.49, lon: -71.31, tz: "America/New_York" };
-  let PLACE = HOME;
+  let PLACE = HOME, device = null;
   const TOTAL = 109608; /* rows in stars.csv, for the loading message */
   /* ---------- small helpers ---------- */
   const $ = (id) => document.getElementById(id);
@@ -200,7 +200,7 @@
   /* ---------- where and when: 9 pm tonight at PLACE ---------- */
   let nine, dateText, sunAlt, ZEN, EAST, NORTH, planets;
   /* work out tonight's sky from the place and today's date there */
-  function tonight() {
+  function tonight(moment = null) {
     const read = (t) => {
       const p = Object.fromEntries(
         new Intl.DateTimeFormat("en-US", {
@@ -221,6 +221,7 @@
       want = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 21);
     nine = want;
     for (let i = 0; i < 3; i++) nine += want - read(nine);
+    if (moment !== null) nine = moment;
     planets = solarSystem.positions(nine);
     const days = nine / 864e5 + 2440587.5 - 2451545,
       LAT = PLACE.lat * D2R,
@@ -252,7 +253,7 @@
         day: "numeric",
         year: "numeric",
       }) +
-      ", 9 pm" +
+      (moment === null ? ", 9 pm" : " · Live") +
       (sunAlt > -0.8 ? ". The Sun is still up then, so these stars are behind the daylight" : "");
   }
   tonight();
@@ -1890,6 +1891,7 @@ void main(){
     }
     c.hidden = false;
     $("cn").textContent = label(i);
+    device?.card(i);
     b.textContent = "";
     const p = (s) => {
       const e = document.createElement("p");
@@ -1994,6 +1996,7 @@ void main(){
     $("con-name").textContent = c.name;
     $("con").setAttribute("aria-label", "Change constellation, currently " + c.name);
     $("members").textContent = "Stars in " + c.name;
+    device?.pattern(c);
     paintLoop();
   }
   function setYear(y) {
@@ -2740,6 +2743,7 @@ void main(){
     };
     const report = () => {
       const n = stars.length;
+      device?.light(distance(ly), n);
       msg.setAttribute("aria-live", "polite");
       msg.textContent = n
         ? `Your light has reached ${fmt(n)} ${n === 1 ? "star" : "stars"} in this catalog. `
@@ -3007,6 +3011,7 @@ void main(){
     showCard(i);
     if (i < 0) return;
     tone(i);
+    device?.tap();
     rings.push({ i, t: performance.now(), b: 0.6 });
     const c = groupOf(i);
     if (!first || !c) return;
@@ -3533,6 +3538,7 @@ void main(){
     $("planets").disabled = $("start").disabled = $("tour").disabled = $("free").disabled = false;
     loadFar();
   }
+  /* bundled device controls */
   load().catch((e) => {
     console.error(e);
     $("sub").textContent =
