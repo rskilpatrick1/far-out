@@ -89,8 +89,8 @@ final class Sensors: NSObject, CLLocationManagerDelegate {
             let forward = [-r.m31, -r.m32, -r.m33]
             let up: [Double]
             switch self.orientation() {
-            case .landscapeLeft: up = [r.m11, r.m12, r.m13]
-            case .landscapeRight: up = [-r.m11, -r.m12, -r.m13]
+            case .landscapeLeft: up = [-r.m11, -r.m12, -r.m13]
+            case .landscapeRight: up = [r.m11, r.m12, r.m13]
             case .portraitUpsideDown: up = [-r.m21, -r.m22, -r.m23]
             default: up = [r.m21, r.m22, r.m23]
             }
