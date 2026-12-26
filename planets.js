@@ -67,7 +67,7 @@ const solarSystem = (() => {
   // Orthographic ray intersections with a sphere and Saturn's ring plane.
   // Light, pole orientation and rotation speed are for exploring the maps.
   function renderer(canvas) {
-    const gl = canvas.getContext("webgl2", {alpha:true, antialias:false, premultipliedAlpha:false});
+    const gl = canvas.getContext("webgl2", {alpha:true, antialias:false, premultipliedAlpha:true});
     if (!gl) throw new Error("WebGL unavailable");
     const program = gl.createProgram();
     function shader(type, source) {
@@ -136,6 +136,8 @@ const solarSystem = (() => {
             pixel=r<=1. ? vec4(mix(pixel.rgb,ice,alpha),1.) : vec4(ice,alpha);
           }
         }
+        // Supply premultiplied colors to the compositor, including the transparent sky.
+        pixel.rgb *= pixel.a;
       }`);
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));

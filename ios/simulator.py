@@ -28,7 +28,7 @@ for family in sys.argv[1:] or ("iPhone", "iPad"):
         container = Path(sim("get_app_container", udid, bundle, "data"))
         report = container / "Documents/probe.txt"
         before = report.stat().st_mtime_ns if report.exists() else None
-        sim("launch", udid, bundle, "--check-sky")
+        print(sim("launch", udid, bundle, "--check-sky"))
         result = "No response from WebKit"
         for elapsed in range(120):
             if report.exists() and report.stat().st_mtime_ns != before:
@@ -44,4 +44,11 @@ for family in sys.argv[1:] or ("iPhone", "iPad"):
                       "compact", "--predicate", 'process == "FarOut"', timeout=30)[-3500:])
             raise SystemExit(1)
     finally:
+        # Log just the exception and termination codes from a failed launch.
+        for report_path in (Path.home() / "Library/Logs/DiagnosticReports").glob("FarOut*.ips"):
+            try:
+                crash = json.loads(report_path.read_text().split("\n", 1)[1])
+                print("FarOut", crash.get("exception"), crash.get("termination"))
+            except (IndexError, ValueError):
+                print("Unreadable simulator crash report")
         sim("shutdown", udid, timeout=45)

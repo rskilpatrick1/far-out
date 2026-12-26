@@ -10,11 +10,20 @@ private final class Bridge: NSObject, WKScriptMessageHandler {
 }
 
 final class SkyController: UIViewController, WKNavigationDelegate {
-    private let sensors = Sensors()
+    private var sensors: Sensors?
+    private func requestSensors(_ purpose: String) {
+        if sensors == nil {
+            let source = Sensors()
+            source.orientation = { [weak self] in self?.view.window?.windowScene?.interfaceOrientation ?? .portrait }
+            source.deliver = { [weak self] event, data in self?.send(event, data) }
+            sensors = source
+        }
+        sensors?.request(purpose)
+    }
     private var sky: WKWebView!
     private var sendingMotion = false
     private let page = Bundle.main.url(forResource: "Sky", withExtension: "html")
-    private let feedback = UIImpactFeedbackGenerator(style: .light)
+    private lazy var feedback = UIImpactFeedbackGenerator(style: .light)
     private let saved = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("SkySettings.json")
 
@@ -22,6 +31,16 @@ final class SkyController: UIViewController, WKNavigationDelegate {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = UIColor(named: "Space")
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        // Display the native window before initializing the WebKit processes.
+        if sky == nil { DispatchQueue.main.async { [weak self] in self?.prepareSky() } }
+    }
+
+    private func prepareSky() {
+        guard sky == nil else { return }
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
@@ -55,8 +74,6 @@ final class SkyController: UIViewController, WKNavigationDelegate {
             web.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             web.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
-        sensors.orientation = { [weak self] in self?.view.window?.windowScene?.interfaceOrientation ?? .portrait }
-        sensors.deliver = { [weak self] event, data in self?.send(event, data) }
         loadSky()
     }
 
@@ -66,7 +83,7 @@ final class SkyController: UIViewController, WKNavigationDelegate {
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        sensors.stop()
+        sensors?.stop()
         sendingMotion = false
         loadSky()
     }
@@ -95,7 +112,7 @@ final class SkyController: UIViewController, WKNavigationDelegate {
     }
 
     func pause() {
-        sensors.stop()
+        sensors?.stop()
         send("pause")
     }
 
@@ -130,8 +147,8 @@ final class SkyController: UIViewController, WKNavigationDelegate {
                 try FileManager.default.createDirectory(at: saved.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try data.write(to: saved, options: [.atomic, .completeFileProtection])
             } catch { send("error", ["message":"Couldn’t save changes on this device."]) }
-        case "point", "location": sensors.request(action)
-        case "stop": sensors.stop()
+        case "point", "location": requestSensors(action)
+        case "stop": sensors?.stop()
         case "tap": feedback.impactOccurred(intensity: 0.6)
         case "share":
             guard presentedViewController == nil, let png = body["png"] as? String,
