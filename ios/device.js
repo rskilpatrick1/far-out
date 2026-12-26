@@ -5,6 +5,14 @@ device = (() => {
   const save = () => send("settings",{state:settings});
   const tap = () => { if (settings.haptics) send("tap"); };
   const sheet = $("ios-sheet");
+  let noticeTimer;
+  function notice(text) {
+    const status = $("device-status");
+    status.textContent = text;
+    status.hidden = false;
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(()=>{status.hidden=true;},5000);
+  }
   const button = (id, text, action) => {
     const b = document.createElement("button");
     b.id = id;
@@ -118,10 +126,11 @@ device = (() => {
   let previous, observed = false, nextSky = 0, nextLabel = 0;
   const live = $("live"), output = $("live-output");
   function start() {
-    if ($("free").disabled || touring || outOn) return;
+    if ($("free").disabled || touring || outOn || !live.hidden) return;
     sheet.close();
     initAudio();
     live.hidden = false;
+    $("identify").hidden = $("aim").hidden = false;
     $("identify").disabled = true;
     $("direction").textContent = "";
     output.textContent = "Finding your location and true north…";
@@ -170,7 +179,8 @@ device = (() => {
     cam.U = vector(up);
     if (!observed) { observed = true; $("identify").disabled = false; }
     if (time >= nextLabel) {
-      $("direction").textContent = (uncertain ? "Approx. " : "")+Math.round(az(cam.f))+"° · "+Math.round(alt(cam.f))+"° up";
+      const altitude = Math.round(alt(cam.f));
+      $("direction").textContent = (uncertain ? "≈ " : "")+Math.round(az(cam.f))%360+"° · "+Math.abs(altitude)+"° "+(altitude < 0 ? "down":"up");
       nextLabel = time+250;
     }
   }
@@ -214,7 +224,7 @@ device = (() => {
     ctx.fillText("Far Out",540,126);
     ctx.font="500 84px Jost, sans-serif"; ctx.fillText(share.dataset.distance,540,1060,980);
     ctx.font="40px Jost, sans-serif";ctx.fillStyle="#ffbd92";
-    ctx.fillText("My light has reached "+share.dataset.count+" stars",540,1146,970);
+    ctx.fillText("My light has reached "+share.dataset.count+(share.dataset.count==="1" ? " star":" stars"),540,1146,970);
     ctx.fillStyle="#bacde7";ctx.font="30px Jost, sans-serif";
     ctx.fillText("Estimated from the Far Out star catalog",540,1260);
     send("share",{png:card.toDataURL().split(",")[1]});
@@ -238,8 +248,11 @@ device = (() => {
       case "attitude": orient(data); break;
       case "error":
         if ($("place").open) $("pmsg").textContent = data.message;
-        else if (!live.hidden) { output.textContent = data.message; $("identify").disabled=true; }
-        else alert(data.message);
+        else if (!live.hidden) {
+          output.textContent = data.message;
+          $("direction").textContent = "";
+          $("identify").hidden = $("aim").hidden = true;
+        } else notice(data.message);
         break;
       case "pause":
         if (!live.hidden) end();
@@ -253,6 +266,7 @@ device = (() => {
     try {
       for (let n=0;n<300 && !far.ready;n++) await wait(200);
       if (!far.ready || S.n!==109608 || !gl || gl.isContextLost()) throw Error("Sky failed: "+$("sub").textContent);
+      await wait(1800);
       $("free").click(); $("browse-cons").click();
       document.querySelector('[data-constellation="Ori"]').click();
       $("members").click();

@@ -28,6 +28,16 @@ final class SkyController: UIViewController, WKNavigationDelegate {
         let bridge = Bridge()
         bridge.owner = self
         config.userContentController.add(bridge, name: "farOut")
+        #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("--check-sky") {
+            let errors = """
+            window.addEventListener('error', e => window.webkit.messageHandlers.farOut.postMessage({
+                action:'probe', result:'JavaScript line '+e.lineno+': '+e.message
+            }));
+            """
+            config.userContentController.addUserScript(WKUserScript(source: errors, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+        #endif
         let web = WKWebView(frame: .zero, configuration: config)
         sky = web
         web.navigationDelegate = self
@@ -102,7 +112,7 @@ final class SkyController: UIViewController, WKNavigationDelegate {
     }
 
     fileprivate func receive(_ message: WKScriptMessage) {
-        guard message.frameInfo.isMainFrame, let page, message.frameInfo.request.url == page,
+        guard message.frameInfo.isMainFrame, let page, message.webView === sky, sky.url == page,
               let body = message.body as? [String: Any], let action = body["action"] as? String else { return }
         switch action {
         case "ready":
@@ -115,7 +125,7 @@ final class SkyController: UIViewController, WKNavigationDelegate {
             send("state", state)
         case "settings":
             guard let state = body["state"] as? [String:Any],
-                  let data = try? JSONSerialization.data(withJSONObject: state), data.count < 131072 else { return }
+                  let data = try? JSONSerialization.data(withJSONObject: state) else { return }
             do {
                 try FileManager.default.createDirectory(at: saved.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try data.write(to: saved, options: [.atomic, .completeFileProtection])

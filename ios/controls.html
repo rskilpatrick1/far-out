@@ -9,6 +9,7 @@
       max(10px,env(safe-area-inset-bottom)) max(4%,env(safe-area-inset-left)); }
   #intro #point { margin-top: 12px; color: var(--sun); background: #0a1428be; height: 44px; font-size: 16px; }
   #top #ios-tools { color: var(--sun); }
+  .flight #ios-tools, #ui:has(#skip:not([hidden])) #ios-tools { display:none; }
   #abt, #install, #app-about { display:none !important; }
   #ios-sheet { width: min(410px,calc(100% - 24px)); padding: 20px; }
   #ios-sheet header, #ios-sheet .setting, #saved-list .saved-row {
@@ -31,6 +32,8 @@
   .bookmark { color: var(--sun); }
   #save-card { border:0; background:none; min-height:34px; }
   #share-light { margin-top:8px; }
+  #device-status { position:fixed; bottom:max(22px,env(safe-area-inset-bottom)); left:5%; right:5%;
+    padding:16px; color:white; background:#2a1422; border-radius:14px; text-align:center; z-index:8; }
   #live { position:fixed; inset:0; display:flex; flex-direction:column; justify-content:space-between; z-index:5;
     touch-action:none; text-align:center; text-shadow:var(--clear);
     background:linear-gradient(#040812dd,transparent 25%,transparent 68%,#040812ec); }
@@ -44,8 +47,12 @@
   #live-output { font-size:20px; }
   #identify { border-radius:26px; padding-inline:22px; margin:12px auto; }
   body:has(#live:not([hidden])) #ui { visibility:hidden; }
-  html.night #gl, html.night #over, html.night #ui, html.night dialog, html.night #live {
-    filter: grayscale(1) sepia(1) saturate(18) hue-rotate(310deg) brightness(.73);
+  html.night #gl, html.night #over, html.night #ui, html.night dialog, html.night #live, html.night #device-status {
+    filter: url(#red-light);
+  }
+  @media(max-width:375px) {
+    #world .row button { padding-inline:8px; font-size:14px; }
+    #world-sound svg { display:none; }
   }
   @media(max-height:540px) {
     #intro #point { display:none; }
@@ -54,6 +61,12 @@
     #solar #solar-inner { padding-block: max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-bottom)); }
   }
 </style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs><filter id="red-light" color-interpolation-filters="sRGB">
+    <feColorMatrix type="matrix" values=".21 .72 .07 0 0   0 .04 0 0 0   0 0 0 0 0   0 0 0 1 0"/>
+  </filter></defs>
+</svg>
+<div id="device-status" role="status" hidden></div>
 <dialog id="ios-sheet" aria-labelledby="tools-name">
   <header><h2 id="tools-name">Sky tools</h2><button id="tools-x" aria-label="Close sky tools" autofocus>×</button></header>
   <button id="follow" class="go">Point at the sky</button>

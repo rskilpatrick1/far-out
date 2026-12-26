@@ -11,7 +11,9 @@ app = "Sim/Build/Products/Debug-iphonesimulator/FarOut.app"
 bundle = "com.rskilpatrick.farout"
 devices = json.loads(sim("list", "devices", "available", "--json"))["devices"]
 for family in ("iPhone", "iPad"):
-    device = next(d for runtime in reversed(list(devices)) if "iOS-" in runtime
+    runtimes = sorted((k for k in devices if "iOS-" in k),
+                      key=lambda k: tuple(map(int, k.split("iOS-")[1].split("-"))), reverse=True)
+    device = next(d for runtime in runtimes
                   for d in devices[runtime] if d["name"].startswith(family))
     udid = device["udid"]
     print("Booting", device["name"], flush=True)
@@ -24,6 +26,8 @@ for family in ("iPhone", "iPad"):
         for _ in range(120):
             if report.exists():
                 break
+            if _ == 3:
+                sim("io", udid, "screenshot", f"checks/{family}-opening.png")
             time.sleep(1)
         result = report.read_text() if report.exists() else "No response from WebKit"
         print(family, result, flush=True)
