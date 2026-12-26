@@ -2,38 +2,46 @@
 import json
 from pathlib import Path
 import subprocess
+import sys
 import time
 
-def sim(*args):
-    return subprocess.check_output(["xcrun", "simctl", *args], text=True).strip()
+
+def sim(*args, timeout=90):
+    print("Running simctl", args[0])
+    return subprocess.check_output(["xcrun", "simctl", *args], text=True, timeout=timeout).strip()
+
 
 app = "Sim/Build/Products/Debug-iphonesimulator/FarOut.app"
 bundle = "com.rskilpatrick.farout"
 devices = json.loads(sim("list", "devices", "available", "--json"))["devices"]
-for family in ("iPhone", "iPad"):
-    runtimes = sorted((k for k in devices if "iOS-" in k),
-                      key=lambda k: tuple(map(int, k.split("iOS-")[1].split("-"))), reverse=True)
-    device = next(d for runtime in runtimes
-                  for d in devices[runtime] if d["name"].startswith(family))
+runtimes = sorted((k for k in devices if "iOS-" in k),
+                  key=lambda k: tuple(map(int, k.split("iOS-")[1].split("-"))), reverse=True)
+sdk = subprocess.check_output(["xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"], text=True)
+runtimes.sort(key=lambda k: not k.endswith("iOS-" + sdk.strip().replace(".", "-")))
+for family in sys.argv[1:] or ("iPhone", "iPad"):
+    runtime, device = next((r, d) for r in runtimes for d in devices[r] if d["name"].startswith(family))
     udid = device["udid"]
-    print("Booting", device["name"], flush=True)
-    sim("bootstatus", udid, "-b")
+    print("Booting", device["name"], runtime)
     try:
+        sim("bootstatus", udid, "-b", timeout=360)
         sim("install", udid, app)
-        sim("launch", udid, bundle, "--check-sky")
         container = Path(sim("get_app_container", udid, bundle, "data"))
         report = container / "Documents/probe.txt"
-        for _ in range(120):
-            if report.exists():
+        before = report.stat().st_mtime_ns if report.exists() else None
+        sim("launch", udid, bundle, "--check-sky")
+        result = "No response from WebKit"
+        for elapsed in range(120):
+            if report.exists() and report.stat().st_mtime_ns != before:
+                result = report.read_text()
                 break
-            if _ == 3:
+            if elapsed == 3:
                 sim("io", udid, "screenshot", f"checks/{family}-opening.png")
             time.sleep(1)
-        result = report.read_text() if report.exists() else "No response from WebKit"
-        print(family, result, flush=True)
-        sim("io",udid,"screenshot",f"checks/{family}.png")
+        print(family, result)
+        sim("io", udid, "screenshot", f"checks/{family}.png")
         if not result.startswith("OK "):
-            print(sim("spawn",udid,"log","show","--last","3m","--style","compact","--predicate",'process == "FarOut"')[-3500:])
+            print(sim("spawn", udid, "log", "show", "--last", "3m", "--style",
+                      "compact", "--predicate", 'process == "FarOut"', timeout=30)[-3500:])
             raise SystemExit(1)
     finally:
-        sim("shutdown",udid)
+        sim("shutdown", udid, timeout=45)
