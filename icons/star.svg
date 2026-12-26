@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="space" cx=".48" cy=".54" r=".68">
+      <stop stop-color="#364874"/><stop offset=".48" stop-color="#142445"/><stop offset="1" stop-color="#040716"/>
+    </radialGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#ffe1ac"/><stop offset=".19" stop-color="#ffb982" stop-opacity=".65"/>
+      <stop offset=".5" stop-color="#ff926a" stop-opacity=".14"/><stop offset="1" stop-color="#ff9166" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="orbit" x1="0" y1="1" x2=".8" y2="0">
+      <stop stop-color="#ffa778"/><stop offset=".4" stop-color="#ffcf9b"/><stop offset=".72" stop-color="#ffb07a" stop-opacity=".3"/><stop offset="1" stop-color="#ffbc80"/>
+    </linearGradient>
+    <linearGradient id="starlight" x2=".4" y2="1">
+      <stop stop-color="#fff6de"/><stop offset=".5" stop-color="#fffdf2"/><stop offset="1" stop-color="#ffa773"/>
+    </linearGradient>
+    <path id="star" d="M0-163C12-29 24-19 119 0 24 14 12 30 0 163-12 30-24 14-119 0-24-19-12-29 0-163Z"/>
+  </defs>
+  <path fill="url(#space)" d="M0 0H512V512H0Z"/>
+  <g id="art">
+    <g fill="#b5d8ff">
+      <circle cx="96" cy="200" r="4"/><circle cx="154" cy="92" r="3"/><circle cx="377" cy="417" r="4"/>
+      <circle cx="332" cy="88" r="4"/><circle cx="418" cy="287" r="3"/><circle cx="174" cy="393" r="4"/>
+    </g>
+    <circle cx="256" cy="256" r="189" fill="url(#halo)"/>
+    <ellipse cx="256" cy="256" rx="216" ry="75" transform="rotate(-32 256 256)" fill="none" stroke="url(#orbit)" stroke-width="9"/>
+    <use href="#star" transform="translate(256 256) rotate(9)" fill="url(#starlight)"/>
+    <use href="#star" transform="translate(123 143) scale(.22)" fill="#e7f5ff"/>
+    <circle cx="398" cy="191" r="17" fill="#ffbd92"/>
+  </g>
+</svg>

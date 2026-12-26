@@ -3,6 +3,14 @@
   <head>
     <meta charset="utf-8" />
     <title>Far Out</title>
+    <meta name="theme-color" content="#050914" />
+    <!-- app:head -->
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="Far Out" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <script defer src="./install.js"></script>
+    <!-- /app:head -->
     <meta
       name="description"
       content="Far Out is an interactive 3D map of the universe and a musical instrument. It opens on tonight's 9 pm sky over the viewer's city, then lets you leave Earth, fly among 109,400 real stars and keep going past the Milky Way and 159,000 mapped galaxies and quasars to the oldest light there is. Hear each star, constellation and galaxy, watch constellations change over 200,000 years, and see how far light from any year has travelled. Dark, full-screen, with sound. Like a planetarium, a space simulator and a synthesizer in one."
@@ -172,6 +180,34 @@
       #tr { display: flex; flex: none; gap: 6px; }
       #top button { padding: 0; width: 44px; border-radius: 50%; display: grid; place-items: center; background: #0a1428a8; }
       #top button:hover { background: #233451; }
+      #top #install {
+        display: flex;
+        gap: 8px;
+        width: auto;
+        border-radius: 24px;
+        padding: 0 17px;
+        font-size: 16px;
+      }
+      #top:has(#home:not([hidden])) #install { display: none; }
+      @media (max-width: 660px) {
+        #top #install { padding: 0; justify-content: center; width: 38px; }
+        #install span { display: none; }
+      }
+      #app-dialog { width: min(420px, calc(100% - 28px)); padding: 24px; }
+      #app-dialog img { border-radius: 22%; width: 72px; height: 72px; margin-bottom: 16px; }
+      #app-dialog p { color: var(--dim); margin: 12px 0; }
+      #app-dialog #offline-state { color: var(--sun); font-size: 15px; }
+      #app-dialog button, #app-dialog a { width: 100%; margin-top: 8px; }
+      #app-dialog a { display: grid; place-items: center; border-radius: 14px; min-height: 46px; text-decoration: none; }
+      #app-about { margin: 8px 0 12px; }
+      @media (display-mode: standalone) {
+        body .ui#ui {
+          padding-top: max(12px, env(safe-area-inset-top));
+          padding-bottom: max(12px, env(safe-area-inset-bottom));
+          padding-left: max(12px, env(safe-area-inset-left));
+          padding-right: max(12px, env(safe-area-inset-right));
+        }
+      }
       #position button { grid-row: span 2; margin-right: 12px; color: var(--sun); }
       #snd[aria-pressed="false"] { color: var(--dim); position: relative; }
       #snd[aria-pressed="false"]::after { content: ""; width: 26px; border-top: 2px solid; transform: rotate(-45deg); position: absolute; }
@@ -230,6 +266,10 @@
           <div id="sub">Loading the star catalog</div>
         </div>
         <div id="tr">
+          <button id="install" hidden aria-label="Install Far Out" title="Install Far Out" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+            <span>Install</span>
+          </button>
           <button id="home" hidden title="Back to Earth" aria-label="Back to Earth"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg></button>
           <button id="time" data-p="time" aria-controls="p-time" hidden aria-label="Time travel" title="Time travel" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l4 2"/></svg></button>
           <button id="snd" aria-pressed="true" aria-label="Sound" title="Mute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4m4-8v12m4-15v18m4-14v10m4-12v14m4-10v6"/></svg></button>
@@ -590,8 +630,20 @@
       <p id="pmsg" role="status"></p>
       <div id="hits"></div>
     </dialog>
+    <dialog id="app-dialog" aria-labelledby="app-title">
+      <img id="app-icon" width="72" height="72" alt="" />
+      <h2 id="app-title">Install Far Out</h2>
+      <p id="app-copy">Keep the sky on your device. Once the catalogs are saved, you can play the stars without a connection.</p>
+      <p id="offline-state" role="status"></p>
+      <p id="install-help"></p>
+      <button class="go" id="app-action" hidden>Install Far Out</button>
+      <a class="go" id="app-link" href="https://rskilpatrick1.github.io/far-out/#install" target="_blank" rel="noopener noreferrer" hidden>Open the install page</a>
+      <button id="app-retry" hidden>Retry offline setup</button>
+      <button id="app-close" autofocus>Close</button>
+    </dialog>
     <dialog id="about">
       <h2 id="abh" tabindex="-1" autofocus style="outline: 0">What is real here</h2>
+      <button id="app-about" aria-haspopup="dialog" hidden>Install Far Out</button>
       <p>
         Every star, star cluster, galaxy and quasar is a real one, in its measured direction and at its estimated
         distance. They come from public astronomy catalogs. The oldest light is a real map too, made by NASA's WMAP

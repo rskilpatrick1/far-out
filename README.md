@@ -34,6 +34,14 @@ The map pin changes the location. The house returns to Earth, the clock opens ti
 - Goes all the way out, in one continuous flight of about three minutes: the nearest stars, the Milky Way, Andromeda, the Virgo Cluster, the web of galaxies, and the oldest light. At most stops you can send a flash of light from home and hear each thing as the light would reach it.
 - Counts back through time as you go out: the heading is the year, or the age, of the light arriving tonight from that far away, with what was happening on Earth when it left.
 
+## Install and play offline
+
+[Open the install guide](https://rskilpatrick1.github.io/far-out/#install) in your browser. In Chrome or Edge, choose **Install Far Out** when offered or use the browser's install menu. On iPhone and iPad, open the page in Safari and choose **Share → Add to Home Screen**.
+
+Launch the new icon while online. Open the information button and choose **Offline access**. Once you see **Ready offline**, you can search cities, play constellations and fly through the catalogs without a connection. Allow about 12 MB. If your browser clears its storage, open Far Out online again and retry offline setup.
+
+Updates download in the background. Close all Far Out windows and tabs and reopen to switch to a complete update. The private ChatGPT Site links to the public install guide and requires a connection.
+
 ## Run it
 
 [Play Far Out](https://rskilpatrick1.github.io/far-out/). GitHub Pages serves the site from the root of the `main` branch.
@@ -47,6 +55,16 @@ To **build a file that opens with a double-click**, run this from the repository
     python3 tools/build_single_file.py
 
 It needs a browser with WebGL 2, which current versions of Chrome, Edge, Firefox and Safari have.
+
+### Updating the web versions
+
+From the directory containing `index.html`, refresh the offline file list after changing any app file. Add new runtime files to `tools/build_web.py`. Deploy the generated `offline-assets.js` alongside the matching files, preserving their exact bytes. Use HTTPS or localhost for installation.
+
+    python3 tools/build_web.py
+    python3 tools/build_web.py --check
+    python3 tests/test_install.py
+
+The install test uses Playwright and Chromium. It checks installation, offline use, and interrupted and complete updates in a temporary browser profile. To export the same sky to a separate private Site checkout, run `python3 tools/build_web.py --site ../far-out-site/dist`. This export omits the public service worker and manifest.
 
 ## Controls
 

@@ -16,6 +16,8 @@ DATA = ("places.json", "cities.csv", "constellations.json", "stars.csv", "galaxi
 CODE = ("far.js", "sky.js")
 IMAGE = "oldest-light.png"
 html = read("index.html")
+# An offline file is self-contained. Installation is only offered over HTTPS.
+html = re.sub(r"    <!-- app:head -->.*?<!-- /app:head -->\n", "", html, flags=re.S)
 
 
 def font(match):
