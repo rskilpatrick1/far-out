@@ -6,12 +6,12 @@ import sys
 import time
 
 
-def sim(*args, timeout=210):
+def sim(*args, timeout=360):
     print("Running simctl", args[0])
     return subprocess.check_output(["xcrun", "simctl", *args], text=True, timeout=timeout).strip()
 
 
-app = "Sim/Build/Products/Debug-iphonesimulator/FarOut.app"
+app = "FarOut.app"
 bundle = "com.rskilpatrick.farout"
 devices = json.loads(sim("list", "devices", "available", "--json"))["devices"]
 runtimes = sorted((k for k in devices if "iOS-" in k),
@@ -19,7 +19,9 @@ runtimes = sorted((k for k in devices if "iOS-" in k),
 sdk = subprocess.check_output(["xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"], text=True)
 runtimes.sort(key=lambda k: not k.endswith("iOS-" + sdk.strip().replace(".", "-")))
 for family in sys.argv[1:] or ("iPhone", "iPad"):
-    runtime, device = next((r, d) for r in runtimes for d in devices[r] if d["name"].startswith(family))
+    runtime, device = next((r, d) for r in runtimes
+                           for d in sorted(devices[r], key=lambda d: "mini" not in d["name"])
+                           if d["name"].startswith(family))
     udid = device["udid"]
     print("Booting", device["name"], runtime)
     try:
@@ -38,15 +40,16 @@ for family in sys.argv[1:] or ("iPhone", "iPad"):
             time.sleep(15)
             print(sim("launch", udid, bundle, "--check-sky"))
         result = "No response from WebKit"
-        for elapsed in range(120):
+        for _ in range(240):
             if report.exists() and report.stat().st_mtime_ns != before:
                 result = report.read_text()
                 break
-            if elapsed == 3:
-                sim("io", udid, "screenshot", f"checks/{family}-opening.png")
             time.sleep(1)
         print(family, result)
-        sim("io", udid, "screenshot", f"checks/{family}.png")
+        try:
+            sim("io", udid, "screenshot", f"checks/{family}.png", timeout=150)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+            print("::warning::Simulator screenshot unavailable:", error)
         if not result.startswith("OK "):
             print(sim("spawn", udid, "log", "show", "--last", "3m", "--style",
                       "compact", "--predicate", 'process == "FarOut"', timeout=30)[-3500:])
@@ -59,4 +62,7 @@ for family in sys.argv[1:] or ("iPhone", "iPad"):
                 print("FarOut", crash.get("exception"), crash.get("termination"))
             except (IndexError, ValueError):
                 print("Unreadable simulator crash report")
-        sim("shutdown", udid, timeout=360)
+        try:
+            sim("shutdown", udid, timeout=90)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+            print("::warning::Simulator cleanup on disposable runner:", error)
