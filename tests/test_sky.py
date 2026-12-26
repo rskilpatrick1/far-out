@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # draws without a graphics chip, so it runs anywhere; set GPU=1 to use the chip, which is much faster
 SLOW = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
 FLAGS = ["--enable-gpu", "--ignore-gpu-blocklist"] if os.environ.get("GPU") else SLOW
-PARTS = sys.argv[1:] or ["places", "map", "music", "button", "welcome"]
+PARTS = sys.argv[1:] or ["places", "map", "music", "button", "welcome", "planets", "finder"]
 failed = []
 
 
@@ -68,6 +68,100 @@ with sync_playwright() as p:
 
     # true once nothing plays and the button to stop it is gone
     QUIET = "!sky.pulses.length&&!sky.flare&&document.getElementById('stop').hidden"
+
+    if "finder" in PARTS:
+        for width,height in [(320,568),(390,844),(740,360),(1280,800)]:
+            page = fresh(size=(width,height), has_touch=True, is_mobile=width<900, reduced_motion="reduce")
+            page.wait_for_function("sky.far.ready")
+            assert page.is_visible("#p-star") and not page.is_visible("#fly")
+            assert page.locator("#browse button").count()==4
+            page.tap("#browse-stars")
+            check(f"plain-language star choices at {width}", "North Star" in page.inner_text("#matches"))
+            page.tap("#browse-cons")
+            assert page.locator("#matches button").count()<=9
+            assert page.locator("#matches [data-constellation=Ori] svg circle").count()>4
+            assert page.evaluate("document.querySelector('#p-star').scrollWidth <= document.querySelector('#p-star').clientWidth")
+            page.tap("[data-constellation=Ori]")
+            assert page.inner_text("#con-name")=="Orion"
+            page.tap("#members")
+            page.locator("#matches button",has_text="Rigel").tap()
+            assert "Rigel" in page.inner_text("#cn")
+            page.tap("#see-pattern")
+            check(f"Orion to Rigel and back at {width}",page.inner_text("#con-name")=="Orion" and page.is_visible("#flash"))
+            page.tap("#con")
+            page.tap("#all-cons")
+            assert page.locator("#matches button").count()==88
+            page.fill("#q","Big Dipper")
+            page.press("#q","Enter")
+            assert page.inner_text("#con-name")=="Ursa Major"
+            page.tap("[data-p=star]")
+            page.fill("#q","Andromeda")
+            page.press("#q","Enter")
+            check(f"ambiguous names offer both choices at {width}",page.is_visible("#matches [data-constellation=And]") and
+                  page.is_visible("#matches [data-kind=galaxies]") and not page.is_visible("#card"))
+            page.tap("#browse-galaxies")
+            assert "Milky Way" in page.inner_text("#matches") and "Andromeda" in page.inner_text("#matches")
+            page.fill("#q","North Star")
+            page.press("#q","Enter")
+            assert "Polaris" in page.inner_text("#cn")
+            page.close()
+
+    if "planets" in PARTS:
+        page = fresh(None, (390, 844), has_touch=True, is_mobile=True, reduced_motion="reduce",
+                     timezone_id="America/New_York")
+        page.wait_for_function("sky.far.ready")
+        names = page.evaluate("solarSystem.worlds.map(w=>w.name)")
+        assert names == ["Mercury","Venus","Earth","Mars","Jupiter","Saturn","Uranus","Neptune"]
+        worst = delay = 0
+        for ms in [page.evaluate("sky.nine")] + [
+            datetime.datetime(y,m,1,tzinfo=datetime.timezone.utc).timestamp()*1000
+            for y in (2000,2026,2045) for m in (1,4,7,10)
+        ]:
+            instant = datetime.datetime.fromtimestamp(ms/1000, datetime.timezone.utc)
+            positions = page.evaluate("t=>solarSystem.positions(t)", ms)
+            for name, obj in zip(names, positions):
+                if name == "Earth":
+                    assert obj["dir"] is None and 480 < obj["seconds"] < 520
+                    continue
+                body = getattr(ephem,name)(instant)
+                x,y,z = obj["dir"]
+                observed = math.atan2(y,x), math.asin(z)
+                worst = max(worst, math.degrees(ephem.separation(observed,(body.a_ra,body.a_dec))))
+                delay = max(delay, abs(obj["seconds"] - body.earth_distance*499.005))
+        check("planet directions match PyEphem", worst < .5, f"worst {worst:.3f} degrees")
+        check("planet light times match PyEphem", delay < 15, f"worst {delay:.1f} seconds")
+        page.tap("#planets")
+        page.wait_for_function("document.querySelector('#globe').style.opacity==='1'")
+        check("starts with Saturn", page.inner_text("#world-name") == "Saturn")
+        for i,name in enumerate(names):
+            page.tap(f'[data-index="{i}"]')
+            page.wait_for_function("document.querySelector('#globe').style.opacity==='1'")
+            assert page.inner_text("#world-name")==name
+            assert page.inner_text("#world-light") and page.inner_text("#world-size")
+            assert page.is_visible("#locate-world")==("below" not in page.inner_text("#world-sky"))
+        page.tap("#world-sound")
+        page.wait_for_function("sky.audio.ac?.state==='running'")
+        page.keyboard.press("Escape")
+        page.wait_for_selector("#solar",state="hidden")
+        check("closing the globes restores the opening sky", page.is_visible("#intro"))
+        page.tap("#free")
+        # Choose a body above the horizon on the test date.
+        j = page.evaluate("""() => solarSystem.positions(sky.nine).reduce((best,o,i) =>
+          o.dir && sky.alt(o.dir)>best.alt ? {i,alt:sky.alt(o.dir)} : best, {i:-1,alt:0}).i""")
+        if j >= 0:
+            page.fill("#q",names[j])
+            page.press("#q","Enter")
+            assert page.inner_text("#world-name")==names[j]
+            page.tap("#locate-world")
+            page.wait_for_function("i=>sky.cam.f.reduce((v,x,k)=>v+x*solarSystem.positions(sky.nine)[i].dir[k],0)>.995",arg=j)
+            page.wait_for_timeout(350)
+            check("Find in sky points at the planet", names[j] in page.inner_text("#say"))
+            if page.evaluate("sky.alt(sky.cam.f)") < 84:
+                page.touchscreen.tap(195,422)
+                page.wait_for_selector("#solar")
+                check("the sky marker opens the matching globe",page.inner_text("#world-name")==names[j])
+                page.tap("#solar-close")
+        page.close()
 
     if "welcome" in PARTS:
         # Use a real, visible member of tonight's constellation. No setup click.
@@ -197,6 +291,7 @@ with sync_playwright() as p:
 
         page = fresh()
         page.click("[data-p=con]")
+        page.click("#views")
         page.click("#side")
         page.wait_for_timeout(700)
         drag(page, 60, 0)
@@ -206,6 +301,7 @@ with sync_playwright() as p:
 
         page = fresh()
         page.click("[data-p=con]")
+        page.click("#views")
         page.click("#lines")
         page.keyboard.down("w")
         page.wait_for_timeout(3000)
@@ -235,7 +331,9 @@ with sync_playwright() as p:
             "sky.cons.map(c=>[sky.alt(sky.norm(sky.conCentre(c))),c.id]).sort((a,b)=>b[0]-a[0])[0][1]"
         )
         page.click("[data-p=con]")
-        page.select_option("#con", overhead)
+        page.click("#con")
+        page.click("#all-cons")
+        page.click(f'[data-constellation="{overhead}"]')
         page.wait_for_timeout(2600)
         before = page.evaluate("sky.alt(sky.cam.f)")
         for _ in range(4):
@@ -252,7 +350,8 @@ with sync_playwright() as p:
         page.close()
 
         def visit(page, name):
-            page.click("[data-p=star]")
+            if not page.is_visible("#p-star"):
+                page.click("[data-p=star]")
             page.fill("#q", name)
             page.click("#qgo")
 
@@ -266,6 +365,7 @@ with sync_playwright() as p:
         )
         check("the newest journey wins over Time", gap < 1, f"{gap:.3f} parsecs from Vega")
         page.click("[data-p=con]")
+        page.click("#views")
         page.click("#front")
         page.wait_for_timeout(8000)
         check("Find the Sun is not offered at the Sun", not page.is_visible("#csun"))
@@ -291,9 +391,11 @@ with sync_playwright() as p:
         )
         check("the light count matches the stars lit", f"{lit:,} " in page.inner_text("#msg"), f"{lit:,}")
         page.click("[data-p=con]")
+        page.click("#views")
         page.click("#front")
         page.wait_for_timeout(8500)
         page.click("[data-p=star]")
+        page.click("#flight-tools")
         page.click("#orb")
         page.wait_for_timeout(1500)
         drag(page, 80, 20)
@@ -314,6 +416,8 @@ with sync_playwright() as p:
         )
         check("a star too dim to draw cannot be clicked", not hit)
         visit(page, "61 Cyg")
+        check("paired stars offer both catalog entries",page.locator("#matches button").count()==2)
+        page.locator("#matches button",has_text="HIP 104214").click()
         check("paired stars show their catalog number", "HIP 104214" in page.inner_text("#cn"))
         page.click("[data-p=time]")
         page.wait_for_timeout(600)
@@ -346,7 +450,9 @@ with sync_playwright() as p:
         hum = page.evaluate(level, 3600)
         page.click("#loop")
         page.wait_for_timeout(300)
-        page.select_option("#con", "Lyr")
+        page.click("#con")
+        page.click("#all-cons")
+        page.click("[data-constellation=Lyr]")
         page.click("[data-p=star]")
         page.wait_for_timeout(1500)
         loud = page.evaluate(level, 3600)

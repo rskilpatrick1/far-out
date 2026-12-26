@@ -92,7 +92,7 @@
   }
   async function setup() {
     retry.hidden = true;
-    status.textContent = "Saving the sky for offline use (about 12 MB)…";
+    status.textContent = "Saving the sky for offline use (about 17 MB)…";
     try {
       registration = await navigator.serviceWorker.register("./sw.js", { scope: "./", updateViaCache: "none" });
       function watch() {

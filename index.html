@@ -283,6 +283,7 @@
         <div class="row">
           <button class="go" id="start" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 4v16l13-8Z"/></svg> Take the journey <small>3 min</small></button>
           <button id="free" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5Z"/></svg> Explore</button>
+          <button id="planets" aria-haspopup="dialog" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><ellipse cx="12" cy="12" rx="12" ry="3.5" transform="rotate(-32 12 12)"/></svg> Planets</button>
         </div>
       </div>
       <style>
@@ -349,6 +350,58 @@
         #outrow { margin-top: 5px; }
         #fly { display: flex; gap: 8px; }
         #fly button { touch-action: none; user-select: none; -webkit-user-select: none; }
+        #object-kind { color: var(--sun); font-size: 14px; margin-right: 38px; }
+        #see-pattern { color: var(--sun); border: 0; background: none; padding: 0 8px 0 0; min-height: 32px; font-size: 15px; }
+        #see-pattern::after { content: " ›"; }
+        #p-star { width: min(500px,100%); padding: 12px; }
+        #browse { display: grid; grid-template-columns: 1fr 1.65fr 1fr 1.1fr; gap: 2px; }
+        #browse button {
+          display: grid; place-items: center; gap: 3px; background: none; border: 0;
+          padding: 7px 2px; font-size: 15px; border-radius: 13px;
+        }
+        #browse button:hover { background: #ffffff0e; }
+        #browse button[aria-pressed=true] { background: #ffbd921a; color: var(--sun); }
+        #browse svg { width: 27px; height: 27px; color: var(--sun); stroke-width: 1.4; }
+        #finder-search { margin-top: 9px; display: flex; align-items: center; gap: 7px; }
+        #finder-search label {
+          padding-inline: 12px 4px; display: flex; align-items: center; gap: 8px;
+          background: #91b2e210; border: 1px solid var(--line); border-radius: 14px;
+          color: var(--dim); flex: 1;
+        }
+        #finder-search label:focus-within { border-color: var(--sun); }
+        #finder-search #q { width: 100%; padding: 0; min-height: 42px; background: none; border: 0; outline: none; color: white; }
+        #finder-search #q::placeholder { color: #b9c6df; }
+        #finder-search svg { flex: none; width: 18px; height: 18px; }
+        #finder-search button { min-height: 44px; }
+        #matches { overflow: auto; overscroll-behavior: contain; max-height: min(244px,31vh); scrollbar-color: #486081 transparent; }
+        #matches button { display: flex; align-items: center; width: 100%; gap: 12px; padding: 7px 9px; min-height: 51px; border: 0; background: none; text-align: left; white-space: normal; }
+        #matches button:hover { background: #92b5f014; }
+        #matches button::after { content: "›"; margin-left: auto; font-size: 22px; color: var(--dim); }
+        #matches button span { display: block; color: var(--dim); font-size: 14px; line-height: 1.25; }
+        #matches svg { flex: none; width: 34px; height: 34px; color: var(--sun); }
+        #match-title { margin: 9px 0 3px; padding: 9px 7px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--sun); }
+        #match-title:empty, #matches:empty { display: none; }
+        #finder-extra { display: flex; justify-content: space-around; margin-top: 4px; }
+        #finder-extra button { flex: 1; border: 0; min-height: 38px; background: transparent; display: flex; align-items: center; justify-content: center; gap: 7px; color: var(--dim); font-size: 15px; }
+        #finder-extra button:hover, #finder-extra button[aria-expanded=true] { color: var(--sun); }
+        #finder-extra svg { width: 17px; height: 17px; }
+        #p-star:has(#matches:not(:empty)) #finder-extra { display: none; }
+        #fly { justify-content: center; }
+        #con { display: inline-flex; align-items: center; gap: 6px; color: var(--sun); }
+        #con svg { width: 14px; }
+        #con-views { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+        #p-con { max-width: min(100%,680px); }
+        @media (max-width: 420px) {
+          #p-star { padding: 8px; }
+          #browse button { font-size: clamp(13px,3.6vw,15px); }
+        }
+        @media (max-height: 540px) {
+          #p-star { padding: 6px 9px; max-height: 62vh; overflow: auto; overscroll-behavior: contain; }
+          #browse button { display: flex; justify-content: center; gap: 6px; padding: 2px; min-height: 34px; }
+          #browse svg { width: 18px; height: 18px; }
+          #finder-search { margin-top: 4px; }
+          #matches { max-height: 24vh; }
+        }
         #chapter { text-align: center; color: var(--sun); font-size: 15px; letter-spacing: .08em; }
         body:not(.flight) #chapter { display: none; }
         .flight #where { font-size: clamp(22px, 3.3vw, 46px); }
@@ -510,6 +563,8 @@
           </div>
           <div id="card" class="box" aria-live="polite" hidden>
             <button id="cx" aria-label="Close star details">×</button>
+            <div id="object-kind"></div>
+            <button id="see-pattern" hidden></button>
             <h2 id="cn"></h2>
             <div id="cb"></div>
             <button id="facts" aria-expanded="false" aria-controls="cb">More details</button>
@@ -541,20 +596,34 @@
             </div>
           </div>
           <div class="pane row" id="p-con" hidden>
-            <label for="con">Constellation</label
-            ><select id="con"></select>
-            <button id="flash" class="go">Play its light</button><button id="loop" aria-pressed="false">Loop</button>
-            <button id="side">From the side</button><button id="front">From Earth</button
-            ><button id="lines" aria-pressed="true">Lines</button>
+            <button id="con" aria-controls="p-star"><span id="con-name"></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg></button>
+            <button id="members">Its stars</button>
+            <button id="flash" class="go">Play pattern</button><button id="loop" aria-pressed="false">Loop</button>
+            <button id="views" aria-controls="con-views" aria-expanded="false">View options</button>
             <button id="tour" disabled>Guided listen</button>
+            <div id="con-views" hidden>
+              <button id="side">From the side</button><button id="front">From Earth</button>
+              <button id="lines" aria-pressed="true">Lines</button>
+            </div>
           </div>
-          <div class="pane row" id="p-star" hidden>
-            <label for="q">Star or galaxy</label
-            ><input type="text" id="q" list="names" placeholder="Betelgeuse" autocomplete="off" /><datalist
-              id="names"
-            ></datalist>
-            <button id="qgo" class="go">Fly there</button><button id="rnd">Surprise me</button>
-            <span id="fly"
+          <div class="pane box" id="p-star" role="region" aria-label="Sky finder" hidden>
+            <div id="browse" role="group" aria-label="Explore by type">
+              <button id="browse-stars" aria-pressed="false"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M14 2C12 12 12 12 2 14c10 2 10 2 12 12 2-10 2-10 12-12C16 12 16 12 14 2Z" fill="currentColor" fill-opacity=".18"/><path d="M22 3v5M19.5 5.5h5"/></svg>Stars</button>
+              <button id="browse-cons" aria-pressed="false"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="m3 19 6-12 7 12 9-11"/><g fill="currentColor"><circle cx="3" cy="19" r="2"/><circle cx="9" cy="7" r="2"/><circle cx="16" cy="19" r="2"/><circle cx="25" cy="8" r="2"/></g></svg>Constellations</button>
+              <button id="browse-planets" aria-haspopup="dialog"><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="8"/><ellipse cx="14" cy="14" rx="14" ry="4" transform="rotate(-32 14 14)"/></svg>Planets</button>
+              <button id="browse-galaxies" aria-pressed="false"><svg viewBox="0 0 28 28" aria-hidden="true"><g transform="rotate(-28 14 14)"><path d="M14 14C8 12 13 8 19 9c10 1 9 11 0 13-6 2-12 0-15-3M14 14c6 2 1 6-5 5C-1 18 0 8 9 6c6-2 12 0 15 3"/><circle cx="14" cy="14" r="1.7" fill="currentColor"/></g></svg>Galaxies</button>
+            </div>
+            <div id="finder-search">
+              <label><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m16 16 5 5"/></svg><input type="search" id="q" aria-label="Search the sky" placeholder="Search by name" autocomplete="off" enterkeyhint="search" /></label>
+              <button id="qgo" class="go">Find</button>
+            </div>
+            <div id="match-title" role="status"></div>
+            <div id="matches"></div>
+            <div id="finder-extra">
+              <button id="rnd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h2c6 0 7 12 13 12h3m-4-4 4 4-4 4M3 18h2q2 0 4-3m6-8q1-1 3-1h3m-4-4 4 4-4 4"/></svg>Surprise me</button>
+              <button id="flight-tools" aria-expanded="false" aria-controls="fly"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 21 9-19 9 19-9-5Z"/></svg>Flight controls</button>
+            </div>
+            <span id="fly" hidden
               ><button id="fw">Hold to fly</button><button id="bk">Back up</button
               ><button id="orb" aria-pressed="false">Orbit</button></span
             >
@@ -620,6 +689,146 @@
         display: none;
       }
     </style>
+    <style>
+      #intro #planets { background: #0e192bd9; }
+      #intro #planets:hover { background: #20314c; }
+      #planets svg { color: var(--sun); }
+      @media (max-width: 510px) {
+        #intro .row { gap: 6px; }
+        #intro .row button { padding-inline: clamp(9px, 3vw, 14px); }
+        #intro #start small, #intro #free svg { display: none; }
+      }
+      @media (max-width: 390px) {
+        #intro .row button { font-size: 15px; padding-inline: 9px; }
+        #intro #start svg { display: none; }
+      }
+      @media (max-width: 340px) {
+        #intro #planets svg { display: none; }
+      }
+      body:has(#solar[open]) :is(#ui,#over) { visibility: hidden; }
+      #solar {
+        margin: auto; width: 100%; height: 100%; max-width: none; max-height: none;
+        border: 0; border-radius: 0; padding: 0; box-shadow: none; backdrop-filter: none;
+        background: radial-gradient(ellipse at 70% 45%, #10234433, #050b18aa 56%, #030813ec);
+        overscroll-behavior: contain;
+      }
+      #solar::backdrop { background: #02071585; }
+      #solar-inner {
+        margin: auto; min-height: 100%; max-width: 1520px; display: grid; align-items: center;
+        grid-template-rows: auto 1fr auto; gap: 12px;
+        padding: max(18px,env(safe-area-inset-top)) 5% max(28px,env(safe-area-inset-bottom));
+      }
+      #solar header { display: flex; align-items: center; justify-content: space-between; }
+      #solar header strong { display: flex; gap: 12px; align-items: center; font-size: 20px; font-weight: 500; }
+      #solar header svg { color: var(--sun); width: 26px; height: 26px; }
+      #solar-close { width: 44px; padding: 0; border-radius: 50%; font-size: 25px; }
+      #world { display: grid; grid-template-columns: 39% 61%; align-items: center; }
+      #portrait { grid-area: 1/2; position: relative; }
+      #globe { position: static; width: 100%; height: clamp(300px,60vh,800px); touch-action: none; cursor: grab; }
+      #globe:active { cursor: grabbing; }
+      #spin-hint { color: #bbcce1; font-size: 14px; text-align: center; }
+      #world-type { font-size: 13px; color: var(--sun); letter-spacing: .17em; text-transform: uppercase; }
+      #world h2 { font-size: clamp(56px,7vw,110px); letter-spacing: -.04em; margin: 5px 0 14px; line-height: 1; }
+      #world-fact { max-width: 33ch; font-size: clamp(17px,1.55vw,22px); text-wrap: pretty; }
+      #world dl { display: flex; gap: clamp(16px,2.5vw,45px); margin: 28px 0; }
+      #world dt { color: var(--dim); font-size: 14px; }
+      #world dd { margin: 0; font-size: clamp(19px,1.65vw,26px); font-variant-numeric: tabular-nums; }
+      #world-sky { color: #cbdaf1; font-size: 16px; margin-bottom: 14px; }
+      #world button { border-radius: 26px; padding: 0 20px; }
+      #world-sound { display: inline-flex; gap: 8px; align-items: center; }
+      #world-list { display: grid; grid-template-columns: repeat(8,1fr); width: min(100%,1060px); margin: auto; gap: 4px; }
+      #world-list button {
+        display: grid; justify-items: center; align-content: end; gap: 10px; padding: 8px 0 12px;
+        border: none; border-radius: 0; background: none; color: var(--dim); font-size: 16px;
+        border-bottom: 2px solid var(--line);
+      }
+      #world-list button:hover { color: white; }
+      #world-list button[aria-pressed=true] { color: var(--sun); border-color: currentColor; }
+      #world-list span {
+        display: block; position: relative; border-radius: 50%; width: clamp(32px,4vw,54px); aspect-ratio: 1;
+        background: center/cover; box-shadow: inset -.6em -.3em 1em #000c, inset 2px 2px 5px #fff4;
+      }
+      #world-list [aria-pressed=true] span { box-shadow: inset -.6em -.3em 1em #000c, 0 0 23px #ffbf854f; }
+      #world-list [data-index="5"] span::after {
+        content: ""; position: absolute; inset: 34% -38%; border: 3px solid #dac193;
+        border-top-color: transparent; border-radius: 50%; transform: rotate(-23deg);
+      }
+      @media (max-width: 970px) {
+        #world { grid-template-columns: 48% 52%; }
+        #solar-inner { padding-inline: 3.5%; }
+      }
+      @media (max-width: 720px) {
+        #world { display: flex; flex-direction: column; text-align: center; gap: 12px; }
+        #portrait { width: 100%; }
+        #globe { height: clamp(160px, 31vh, 410px); }
+        #spin-hint { font-size: 12px; }
+        #world h2 { font-size: 46px; margin: 3px 0 6px; }
+        #world dl, #world .row { justify-content: center; }
+        #world dl { margin: 12px 0; gap: 7vw; }
+        #world dt, #world-type { font-size: 12px; }
+        #world-fact { margin-inline: auto; font-size: 16px; line-height: 1.32; }
+        #world-sky { font-size: 14px; margin-bottom: 10px; }
+        #world button { padding: 0 14px; }
+        #world-list { grid-template-columns: repeat(4,1fr); }
+        #world-list button { padding: 5px 0; gap: 3px; font-size: 14px; }
+        #world-list span { width: 29px; }
+        #solar-inner { padding-block: max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-bottom)); }
+      }
+      @media (max-height: 760px) and (max-width: 720px) {
+        #solar-inner { gap: 6px; padding-block: 5px max(6px,env(safe-area-inset-bottom)); }
+        #globe { height: clamp(116px, calc(100dvh - 456px), 31vh); }
+        #world { gap: 4px; }
+        #world h2 { font-size: 36px; }
+        #world dl { margin: 6px 0; }
+        #world dd { font-size: 16px; }
+        #world-fact, #world-sky { font-size: 14px; line-height: 1.2; margin-bottom: 6px; }
+        #world-list span { width: 24px; }
+        #world-list button { font-size: 13px; padding-block: 3px; }
+      }
+      @media (max-height: 560px) and (min-width: 620px) {
+        #solar-inner { gap: 4px; padding-block: 8px; }
+        #world { display: grid; grid-template-columns: 50% 50%; text-align: left; }
+        #globe { height: 52vh; }
+        #world h2 { font-size: 40px; margin-block: 4px; }
+        #world dl { margin: 5px 0; gap: 20px; }
+        #world-fact, #world-sky, #world-list button { font-size: 14px; line-height: 1.25; margin: 0 0 5px; }
+        #world-list { grid-template-columns: repeat(8,1fr); }
+        #world-list button { gap: 3px; padding-block: 4px; }
+        #world-list span { width: 24px; }
+      }
+    </style>
+    <dialog id="solar" aria-labelledby="solar-title">
+      <div id="solar-inner">
+        <header>
+          <strong id="solar-title"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><ellipse cx="12" cy="12" rx="12" ry="3.5" transform="rotate(-32 12 12)"/></svg>Solar System</strong>
+          <button id="solar-close" autofocus aria-label="Close planets">×</button>
+        </header>
+        <div id="world">
+          <div id="portrait">
+            <canvas id="globe" aria-describedby="spin-hint" tabindex="0"></canvas>
+            <div id="spin-hint">Drag to turn the globe</div>
+          </div>
+          <section>
+            <div aria-live="polite">
+              <div id="world-type"></div>
+              <h2 id="world-name"></h2>
+              <p id="world-fact"></p>
+              <dl>
+                <div><dt id="light-label"></dt><dd id="world-light"></dd></div>
+                <div><dt>One orbit</dt><dd id="world-year"></dd></div>
+                <div><dt>Diameter</dt><dd id="world-size"></dd></div>
+              </dl>
+              <p id="world-sky"></p>
+            </div>
+            <div class="row">
+              <button class="go" id="locate-world">Find in sky</button>
+              <button id="world-sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v4m4-8v12m4-15v18m4-12v6m4-9v12m4-8v4"/></svg><span>Hear it</span></button>
+            </div>
+          </section>
+        </div>
+        <nav id="world-list" aria-label="Planets in order from the Sun"></nav>
+      </div>
+    </dialog>
     <dialog id="place" aria-labelledby="ph">
       <button id="px" aria-label="Close">×</button>
       <h2 id="ph">Change place</h2>
@@ -695,13 +904,24 @@
         there. Up close, a galaxy's size, tilt and type are real where they have been measured, but its picture is
         drawn. In the wider views the camera's exposure gets longer, crowded places are colored gold and lonely
         galaxies blue, and galaxies near one flat slice through home are brighter so the threads show. A few specks in
-        the oldest light are leftover glow from the Milky Way. The Moon and planets are left out.
+        the oldest light are leftover glow from the Milky Way. The Moon is left out.
+      </p>
+      <h3>Our solar system</h3>
+      <p>
+        Planet markers show estimated directions above your horizon at 9 pm tonight. They are enlarged for
+        picking, even for planets that need a telescope. Time travel only moves stars. Planet portraits use
+        illustrative lighting, colors, rings and spin. Larger planets play lower notes, a musical choice.
+        Positions and sizes use JPL’s <a href="https://ssd.jpl.nasa.gov/planets/approx_pos.html">orbital elements</a>
+        and <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html">planetary data</a>.
+        Maps by <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a>,
+        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, shaded and layered here.
       </p>
       <h3>Controls</h3>
       <p>
         Drag to look. Scroll or pinch to zoom; from the ground, keep going and you leave Earth. W and S also fly, the
         arrow keys turn, and Escape stops a flight or the music. The slider under "Journey" takes you any distance from
-        home. Click or tap any star or galaxy to hear it. Choose Explore to search, Listen to play constellations, or the clock to travel in time. Tap an open tool again to hide it.
+        home. Choose Explore to browse stars, constellations, planets and galaxies. Tap a constellation name to see its pattern.
+        Choose Listen to play it, or use the clock to travel in time. Tap an open tool again to hide it.
       </p>
       <h3>Credits</h3>
       <p>
@@ -721,6 +941,7 @@
       <button id="abx" class="go">Close</button>
     </dialog>
     <script src="far.js"></script>
+    <script src="planets.js"></script>
     <script src="sky.js"></script>
   </body>
 </html>

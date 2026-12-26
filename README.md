@@ -12,16 +12,24 @@ Tap a star or its name on the opening sky. Its pitch reflects its size. If it be
 
 Choose **Take the journey** for a guided flight of about three minutes. **Stop here** leaves the camera where you are. To take control yourself, drag, zoom or choose **Explore**.
 
+## Visit the planets
+
+Choose **Planets** on the opening screen or under **Explore**, or search for any planet by name. Pick a world from the row in order from the Sun. Drag its globe to turn it, or focus it and use the arrow keys. **Hear it** plays a lower note for a larger world. The pitch varies with the inverse square root of the mean diameter.
+
+Each view shows the planet’s orbital period, mean diameter, and estimated time for light to reach Earth. Earth shows the time from the Sun instead. **Find in sky** turns toward a planet above the horizon at 9 pm in your chosen city. Tap its ring or name on the map to reopen its globe. All eight worlds remain available in **Planets**, including those below the horizon.
+
 ## Sky tools
 
 Open a tool with the bottom bar. Tap it again to put it away.
 
-- **Explore** finds stars and galaxies by name, flies to a surprise destination and offers manual flight and orbit controls.
-- **Listen** plays a constellation, loops it or shows it from the side. Guided listen walks through the effect of distance on its rhythm.
+- **Explore** opens a finder with four choices. Pick **Stars** for one star, **Constellations** for a whole pattern, **Planets** for the eight globes, or **Galaxies** for the Milky Way and its neighbors. You can also try **Surprise me** or open **Flight controls** for manual flight and orbit.
+- **Listen** plays a constellation or loops it. Tap its name to change patterns, or choose **Stars in Orion** (or the current pattern) to explore its stars. On a star card, **Show constellation** takes you back to the whole pattern. **View options** includes the side view and the switch for connecting lines.
 - **Journey** takes you through nine stops from the nearest stars to the oldest light. Move the slider or step between stops. Send a flash to hear how long light from home takes to reach each object.
 - **Your light** traces light from a birthday, an anniversary or another date. Enter a year or choose **Exact date**. The expanding sphere counts stars as it passes them and gives a bright star near its edge to visit.
 
 The map pin changes the location. The house returns to Earth, the clock opens time travel, the waveform toggles sound, and the information button explains the data and illustrations.
+
+Search accepts names, catalog numbers and familiar phrases such as *North Star* and *Big Dipper*. When a name matches more than one thing, pick the result by its type. For example, Andromeda can be a constellation or a galaxy. The constellation drawings use the same stars and connecting lines as the map.
 
 ## What it does
 
@@ -38,7 +46,7 @@ The map pin changes the location. The house returns to Earth, the clock opens ti
 
 [Open the install guide](https://rskilpatrick1.github.io/far-out/#install) in your browser. In Chrome or Edge, choose **Install Far Out** when offered or use the browser's install menu. On iPhone and iPad, open the page in Safari and choose **Share → Add to Home Screen**.
 
-Launch the new icon while online. Open the information button and choose **Offline access**. Once you see **Ready offline**, you can search cities, play constellations and fly through the catalogs without a connection. Allow about 12 MB. If your browser clears its storage, open Far Out online again and retry offline setup.
+Launch the new icon while online. Open the information button and choose **Offline access**. Once you see **Ready offline**, you can search cities, turn planets, play constellations and fly through the catalogs without a connection. Allow about 17 MB. If your browser clears its storage, open Far Out online again and retry offline setup.
 
 Updates download in the background. Close all Far Out windows and tabs and reopen to switch to a complete update. The private ChatGPT Site links to the public install guide and requires a connection.
 
@@ -91,8 +99,10 @@ These are in `sky.js`, except `STOPS`, which is in `far.js`.
 
 - **Measured:** positions, distances, motions, brightness and color, from the HYG catalog. Distances past about 1,000 light-years are uncertain. Another 207 stars have no reliable distance, so they sit at 3,262 light-years in the correct direction.
 - **Estimated:** star size and temperature, worked out from color and brightness. Time travel moves each star in a straight line at its present speed.
-- **Drawn:** the sea, the land and the Milky Way's glow. The Moon, planets and twilight are left out.
+- **Drawn:** the sea, the land and the Milky Way's glow. The Moon and twilight are left out.
 - **Checked:** the tests compare star positions with [PyEphem](https://rhodesmill.org/pyephem/). They agree to about 0.01 degrees. They compare galaxy distances and light travel times with [Astropy](https://www.astropy.org). They agree to about 0.02 percent.
+
+Planet directions use JPL’s approximate elements for 1800–2050. The model uses the Earth–Moon barycenter for Earth, applies one light-time correction and ignores atmospheric refraction. Only the present-day ground view shows markers. Their sizes and colors aid identification, and a marker above the horizon does not guarantee naked-eye visibility. Each globe is an illustration with its own scale, lighting, orientation and, for Saturn, drawn rings. The planet test compares positions and light times against PyEphem.
 
 Your light uses elapsed calendar days divided by 365.25. A year alone starts on July 1. For the current year, the app uses the midpoint of the days elapsed so far. The count uses present star positions in this catalog, excluding the Sun and stars without reliable distances. Arrival dates are estimates. They do not model the future motion of each star.
 
@@ -113,6 +123,7 @@ The page collects nothing and contacts no other site. Your light works locally. 
 ## Files
 
 - `index.html`, `sky.js`, `far.js`: the page and the program, in plain JavaScript with no libraries. `far.js` draws everything past the stars.
+- `planets.js` and `planets/` contain the orbit calculations, WebGL globe viewer and locally stored texture maps.
 - `stars.csv`: 109,608 rows: position in parsecs, motion in ten-millionths of a parsec per year, absolute magnitude, B−V color, Hipparcos number, name, and a 1 if the distance is assumed
 - `galaxies.csv`: 43,763 galaxies: direction, distance in megaparsecs, absolute infrared magnitude, type, radius in kiloparsecs, tilt, angle, name, and a second name
 - `deep.csv`: 115,997 farther galaxies and quasars: direction, redshift, a 1 for a quasar, name
@@ -126,6 +137,8 @@ The page collects nothing and contacts no other site. Your light works locally. 
 ## Credits and licenses
 
 - Code under the [MIT license](LICENSE). The original app was written with Claude at the repository owner’s request. Further development used Codex.
+- Planet data from NASA JPL’s [approximate positions](https://ssd.jpl.nasa.gov/planets/approx_pos.html) and [planetary physical parameters](https://ssd.jpl.nasa.gov/planets/phys_par.html). See also [NASA’s planet profiles](https://science.nasa.gov/solar-system/planets/).
+- Planet maps by [Solar System Scope](https://www.solarsystemscope.com/textures/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The 2K JPEGs include Venus’s atmosphere and Earth’s daytime and cloud maps. The viewer shades and projects the maps, overlays the clouds and adds Saturn's rings.
 - `stars.csv` is adapted from the [HYG Database](https://github.com/astronexus/HYG-Database) 4.1 by David Nash, and `constellations.json` from [Stellarium](https://github.com/Stellarium/stellarium)'s modern sky culture. Both sources are [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and so are these two files. Changes: columns were selected and rounded, unusable distances were replaced as described above, and star names were combined into one column.
 - `cities.csv` and `places.json` are adapted from [GeoNames](https://www.geonames.org), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: places were selected by population, and coordinates were rounded.
 - `galaxies.csv` combines the Updated Nearby Galaxy Catalog (Karachentsev and others 2013), galaxy groups (Tully 2015), Cosmicflows-4 (Tully and others 2023) and the 2MASS Redshift Survey (Huchra and others 2012) with names, sizes and angles from [OpenNGC](https://github.com/mattiaverga/OpenNGC) by Mattia Verga, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and so is this file. Changes: entries were matched and merged, distances were combined as described in `tools/prepare_galaxies.py`, and missing sizes were filled in from brightness.

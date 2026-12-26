@@ -13,7 +13,7 @@ out = Path(sys.argv[1]) if len(sys.argv) > 1 else root / "Far Out.html"
 read = lambda name: (root / name).read_text(encoding="utf-8")
 
 DATA = ("places.json", "cities.csv", "constellations.json", "stars.csv", "galaxies.csv", "deep.csv", "clusters.csv")
-CODE = ("far.js", "sky.js")
+CODE = ("far.js", "planets.js", "sky.js")
 IMAGE = "oldest-light.png"
 html = read("index.html")
 # An offline file is self-contained. Installation is only offered over HTTPS.
@@ -29,6 +29,9 @@ html, fonts = re.subn(r'url\("?(fonts/[\w.-]+)"?\)', font, html)
 data = "".join(f'<script type="text/plain" id="file-{name}">\n{read(name)}</script>\n' for name in DATA)
 picture = base64.b64encode((root / IMAGE).read_bytes()).decode()
 data += f'<script type="text/plain" id="file-{IMAGE}">data:image/png;base64,{picture}</script>\n'
+for path in sorted((root / "planets").glob("*.jpg")):
+    picture = base64.b64encode(path.read_bytes()).decode()
+    data += f'<script type="text/plain" id="file-{path.stem}">data:image/jpeg;base64,{picture}</script>\n'
 tag = "\n    ".join(f'<script src="{name}"></script>' for name in CODE)
 if fonts != 2 or html.count(tag) != 1:
     sys.exit("index.html has changed: could not find the two fonts and the script tags")

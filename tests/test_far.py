@@ -146,6 +146,7 @@ with sync_playwright() as p:
         page.click("[data-p=star]")
         page.fill("#q", "Andromeda")
         page.click("#qgo")
+        page.locator("#matches button",has_text="Andromeda Galaxy").first.click()
         page.wait_for_function("/million light-years/.test(document.getElementById('cb').textContent)", timeout=10000)
         page.wait_for_timeout(12000)
         gap, size = page.evaluate("(()=>{const q=sky.far.pos(sky.far.GAL);return[Math.hypot(...q.map((x,i)=>x-sky.cam.p[i])),sky.far.sizeOf(sky.far.GAL)*1e6]})()")
@@ -166,10 +167,14 @@ with sync_playwright() as p:
 
         # what a search answers when it isn't a star or a galaxy
         page.click("[data-p=star]")
-        for word, answer in {"Mars": "left out", "Orion Nebula": "cloud of gas", "M42": "cloud of gas", "zzz": "isn't in the catalogs"}.items():
+        page.fill("#q", "Mars")
+        page.click("#qgo")
+        check("searching for Mars opens its planet view", page.is_visible("#solar") and page.inner_text("#world-name") == "Mars")
+        page.click("#solar-close")
+        for word, answer in {"Pluto": "left out", "Orion Nebula": "cloud of gas", "M42": "cloud of gas", "zzz": "isn't in the catalogs"}.items():
             page.fill("#q", word)
             page.click("#qgo")
-            check(f"searching for {word} gets an answer", answer in page.inner_text("#say"), page.inner_text("#say"))
+            check(f"searching for {word} gets an answer", answer in page.inner_text("#match-title"), page.inner_text("#match-title"))
         names = page.evaluate(
             "['LMC','M13','M11','M45','Hercules Cluster','M31','M100','M10'].map(n=>{document.getElementById('q').value=n;const i=sky.find();return i==null?'nothing':sky.label(i)})"
         )

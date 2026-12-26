@@ -63,6 +63,11 @@ def test(context, folder, url):
     page.reload()
     page.wait_for_function("window.sky?.far.ready")
     assert page.evaluate("sky.S.n") == 109608
+    page.tap("#planets")
+    page.tap('[data-index="2"]')
+    page.wait_for_function("document.querySelector('#globe').style.opacity === '1'")
+    assert page.inner_text("#world-name") == "Earth"
+    page.tap("#solar-close")
     page.tap("#plc2")
     page.fill("#city", "Paris")
     page.wait_for_selector("#hits button")
@@ -72,7 +77,7 @@ def test(context, folder, url):
     page.tap("#flash")
     page.wait_for_function("sky.pulses.length && sky.audio.ac.state === 'running'")
     page.tap("#stop")
-    print("OK  Offline sky, deep space, city search and Web Audio")
+    print("OK  Offline planets, sky, deep space, city search and Web Audio")
 
     Handler.offline = False
     context.set_offline(False)

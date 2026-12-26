@@ -10,7 +10,10 @@ import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
 SHARED = (
-    "index.html", "sky.js", "far.js", "install.js", "icons/star-192.png",
+    "index.html", "sky.js", "far.js", "planets.js", "install.js", "icons/star-192.png",
+    "planets/mercury.jpg", "planets/venus_atmosphere.jpg", "planets/earth_daymap.jpg",
+    "planets/earth_clouds.jpg", "planets/mars.jpg", "planets/jupiter.jpg",
+    "planets/saturn.jpg", "planets/uranus.jpg", "planets/neptune.jpg",
     "cities.csv", "places.json", "stars.csv", "constellations.json",
     "galaxies.csv", "clusters.csv", "deep.csv", "oldest-light.png",
     "fonts/jost-400.woff2", "fonts/jost-500.woff2",

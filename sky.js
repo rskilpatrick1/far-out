@@ -198,7 +198,7 @@
   }
 
   /* ---------- where and when: 9 pm tonight at PLACE ---------- */
-  let nine, dateText, sunAlt, ZEN, EAST, NORTH;
+  let nine, dateText, sunAlt, ZEN, EAST, NORTH, planets;
   /* work out tonight's sky from the place and today's date there */
   function tonight() {
     const read = (t) => {
@@ -221,6 +221,7 @@
       want = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 21);
     nine = want;
     for (let i = 0; i < 3; i++) nine += want - read(nine);
+    planets = solarSystem.positions(nine);
     const days = nine / 864e5 + 2440587.5 - 2451545,
       LAT = PLACE.lat * D2R,
       lst = (280.46061837 + 360.98564736629 * days + PLACE.lon) * D2R;
@@ -816,20 +817,20 @@
     return 73.42 * 2 ** ((12 * Math.floor(n / 5) + SC[n % 5]) / 12);
   };
   /* stars ring like bells; galaxies and clusters swell like strings */
-  function tone(i, delay = 0, vol = 1) {
+  function tone(i, delay = 0, vol = 1, planet = null) {
     if (!ac || i < 0) return null;
-    const away = far.is(i),
+    const away = !planet && far.is(i),
       t = ac.currentTime + Math.max(0, delay) + 0.01,
-      f = pitch(i),
-      T = away ? 0 : temp(S.CI[i], S.M[i]),
-      big = away ? 1 - far.height(i) : clamp(Math.log10(radius(i)) / 3, 0, 1);
-    const kind = away ? far.kind(i) : "star",
+      f = planet ? 330 * Math.sqrt(12742 / planet.km) : pitch(i),
+      T = planet ? 4500 : away ? 0 : temp(S.CI[i], S.M[i]),
+      big = planet ? planet.km / 139822 : away ? 1 - far.height(i) : clamp(Math.log10(radius(i)) / 3, 0, 1);
+    const kind = planet ? "planet" : away ? far.kind(i) : "star",
       crystal = kind === "deep",
       cluster = kind === "cluster";
     const dur = (crystal ? 3.8 : cluster ? 1.9 : away ? 2.6 : 1.6) + 3.4 * big,
       hot = clamp((T - 3000) / 17000, 0, 1),
       g = ac.createGain();
-    const p = project(pos(i, cam.y)),
+    const p = planet ? null : project(pos(i, cam.y)),
       pan = ac.createStereoPanner ? ac.createStereoPanner() : null;
     if (pan) pan.pan.value = p ? clamp((p[0] / W - 0.5) * 1.6, -0.9, 0.9) : 0;
     const v = 0.3 * vol * (1 + 0.5 * big);
@@ -1295,7 +1296,42 @@ void main(){
   let hover = -1,
     picked = -1,
     keep = [];
-  const labelHits = [];
+  const labelHits = [], patternHits = [];
+  const patternAt = (x,y) => patternHits.find(({bounds:[l,t,r,b]}) => x>=l && x<=r && y>=t && y<=b);
+  const planetHits = [];
+  let targetPlanet = -1;
+  const planetAt = (x,y) => planetHits.find(({bounds:[l,t,r,b]}) => x>=l && x<=r && y>=t && y<=b);
+  function drawPlanets(text, boxes) {
+    planetHits.length = 0;
+    if (!grounded || cam.y !== TODAY || touring || outOn || sphere) return;
+    for (const w of solarSystem.worlds) {
+      const {dir} = planets[w.i];
+      if (!dir || alt(dir) < 0) continue;
+      const point = project(dir);
+      if (!point) continue;
+      const [x,y] = point, selected = w.i === targetPlanet;
+      if (x<0 || x>W || y<0 || y>H) continue;
+      const glow = cx.createRadialGradient(x,y,1,x,y,17);
+      glow.addColorStop(0,w.color+"bb");
+      glow.addColorStop(1,w.color+"00");
+      cx.globalAlpha = 1;
+      cx.fillStyle = glow;
+      cx.fillRect(x-17,y-17,34,34);
+      cx.beginPath();
+      cx.arc(x,y,3.6,0,Math.PI*2);
+      cx.fillStyle = w.color;
+      cx.fill();
+      cx.beginPath();
+      cx.arc(x,y,selected ? 15 : 8,0,Math.PI*2);
+      cx.lineWidth = selected ? 1.6 : 1;
+      cx.strokeStyle = selected ? "#ffbb85" : w.color+"bc";
+      cx.stroke();
+      planetHits.push({i:w.i,bounds:[x-12,y-12,x+12,y+12]});
+      const gap = selected ? 22 : 14;
+      if (text(w.name,x+gap,y+5,"#ffcc9f",1,16,"left",gap))
+        planetHits.push({i:w.i,bounds:boxes.at(-1)});
+    }
+  }
   const clear = () => {
     keep = ["intro", "cap", "tabs", "card", "skip", "top", ...(panel ? ["p-" + panel] : [])]
       .flatMap((id) => (id === "top" ? [$("where"), $("sub"), $("tr"), $("plc"), $("plc2")] : [$(id)]))
@@ -1324,6 +1360,7 @@ void main(){
         return [dot(q, r), dot(q, u), dot(q, f)];
       };
     labelHits.length = 0;
+    patternHits.length = 0;
     const boxes = keep.slice(),
       /* gap is how far x is from the thing being named, so a name that would run off the right edge can go on its left */
       text = (s, x, y, col, al, size = 15, align = "left", gap = 13) => {
@@ -1479,6 +1516,7 @@ void main(){
       if (text(label(i), p[0] + 17, p[1] + 5, "#fff", 1, 16, "left", 17))
         labelHits.push({ i, bounds: boxes.at(-1) });
     }
+    drawPlanets(text, boxes);
     const spots = [];
     for (const q of farNames) {
       if (q.i === picked || q.i === hover) continue;
@@ -1549,7 +1587,8 @@ void main(){
         if (hidden(norm(q))) continue;
         const p = project(q);
         if (!p || p[0] < 0 || p[0] > W || p[1] < 0 || p[1] > H) continue;
-        text(k.name, p[0], p[1], "#a9c9cd", k === sel ? 0.9 : 0.42, k === sel ? 18 : 14, "center");
+        if (text(k.name, p[0], p[1], "#a9c9cd", k === sel ? 0.9 : 0.52, k === sel ? 18 : 14, "center"))
+          patternHits.push({ c: k, bounds: boxes.at(-1) });
       }
     cx.globalAlpha = 1;
   }
@@ -1892,11 +1931,17 @@ void main(){
     for (const para of [...b.children].slice(main)) para.className = "extra";
     $("facts").hidden = b.children.length <= main;
     const group = groupOf(i);
+    $("object-kind").hidden = !!group;
+    $("object-kind").textContent = objectType(i);
+    $("see-pattern").hidden = !group;
+    if (group) $("see-pattern").textContent = "Star in " + group.name + " · Show constellation";
+    $("chear").textContent = far.is(i) ? "Hear it" : "Hear star";
     $("ensemble").hidden = !group;
     if (group) $("ensemble").textContent = "Play " + group.name;
     cardButtons();
   }
-  const groupOf = (i) => i < 0 || far.is(i) ? null : cons.find((c) => c.ids.includes(i));
+  const groupOf = (i) => i < 0 || far.is(i) ? null : sel?.ids.includes(i) ? sel : cons.find((c) => c.ids.includes(i));
+  $("see-pattern").onclick = () => selectPattern(groupOf(picked));
   $("facts").onclick = () => {
     const expanded = $("card").classList.toggle("expanded");
     $("facts").textContent = expanded ? "Less detail" : "More details";
@@ -1946,7 +1991,9 @@ void main(){
   }
   function choose(c) {
     sel = c;
-    $("con").value = c.id;
+    $("con-name").textContent = c.name;
+    $("con").setAttribute("aria-label", "Change constellation, currently " + c.name);
+    $("members").textContent = "Stars in " + c.name;
     paintLoop();
   }
   function setYear(y) {
@@ -1958,9 +2005,14 @@ void main(){
   let panel = "";
   function tab(p) {
     panel = p;
+    if (p === "star") browse("");
+    if (p !== "con") {
+      $("con-views").hidden = true;
+      $("views").setAttribute("aria-expanded","false");
+    }
     for (const b of tabs) {
       const key = b.dataset.p, on = key === p;
-      b.setAttribute("aria-pressed", on || (!p && key === "star"));
+      b.setAttribute("aria-pressed", on);
       b.setAttribute("aria-expanded", on);
       $("p-" + key).hidden = !on;
     }
@@ -2051,7 +2103,7 @@ void main(){
     choose(star0);
     endTour();
     if (how === "out") allOut();
-    if (how === "free") say(`${TAP} a star to play it. Drag to look around.`);
+    if (how === "free") tab("star");
   }
 
   $("start").onclick = () => !started && begin("out");
@@ -2107,14 +2159,19 @@ void main(){
     setMode("look");
     turnTo([0, 0, 0]);
   };
-  $("con").onchange = (e) => {
-    const c = cons.find((c) => c.id === e.target.value);
-    setSphere(0);
+  function selectPattern(c) {
+    if (outOn || touring) return;
+    showCard(-1);
+    tab("con");
     choose(c);
-    say(`${c.name}, the ${c.en}.`.replace(`${c.name}, the ${c.name}.`, `${c.name}.`));
-    len(cam.p) < 1 || len(cam.p) > 3000
-      ? earthView(c)
-      : (journey(), setMode("look"), setFocus(conCentre(c), c.name), turnTo(conCentre(c)));
+    say(c.name + " · Constellation");
+    earthView(c);
+  }
+  $("con").onclick = () => browse("cons");
+  $("members").onclick = () => browse("members");
+  $("views").onclick = () => {
+    $("con-views").hidden = !$("con-views").hidden;
+    $("views").setAttribute("aria-expanded",!$("con-views").hidden);
   };
   /* From outside the galaxy a constellation is a speck, and its light would take longer than the stars will last */
   const nearEnough = async () => {
@@ -2218,7 +2275,40 @@ void main(){
     cmb: 8,
     "big bang": 8,
   };
-  const PLANETS = /^(the )?(moon|mercury|venus|mars|jupiter|saturn|uranus|neptune|pluto|planets?)$/;
+  async function locateWorld(i) {
+    if (!started) begin("planet");
+    stopOut();
+    stopMusic();
+    showCard(-1);
+    tab("");
+    vel = hold = 0;
+    const home = i === solarSystem.earth;
+    targetPlanet = -1;
+    if (home || !grounded || cam.g !== 1) {
+      say("Returning to Earth.");
+      if (!(await goHome()) || home || !grounded) return;
+    }
+    journey();
+    setMode("look");
+    cam.fov = 72;
+    const dir = planets[i].dir;
+    targetPlanet = i;
+    say(solarSystem.worlds[i].name + " · " + Math.round(alt(dir)) + "° up in the " + compass(az(dir)) + " at 9 pm.");
+    await turnTo(dir,1400);
+  }
+  function openWorld(i) {
+    if ($("free").disabled || touring || outOn) return;
+    solarSystem.open({
+      at: k => planets[k], alt, direction: d => compass(az(d)), place: () => PLACE.short,
+      locate: locateWorld, sound: () => soundOn,
+      hear: w => {
+        if (!soundOn) $("snd").click();
+        initAudio();
+        tone(S.sol,0,.78,w);
+      },
+    }, i);
+  }
+  $("planets").onclick = $("browse-planets").onclick = () => openWorld();
   const NEBULAS = /^((messier|m) ?(1|8|20|27|42|43|57|76|97)|.*\bnebula)$/;
   const PLACE_NAMES = new Map(
     far.PLACES.flatMap((q, k) => [
@@ -2226,13 +2316,12 @@ void main(){
       [q.name.toLowerCase().replace(/ (cluster|supercluster)$/, ""), far.PLA + k],
     ]),
   );
-  const find = () => {
-    let s = $("q")
-      .value.trim()
+  const find = (name = $("q").value) => {
+    let s = name.trim()
       .toLowerCase()
-      .replace(/\u2019/g, "'");
-    s = NICK[s] ?? s;
-    if (!$("q").value.trim()) return byName.get("betelgeuse")[0];
+      .replace(/\u2019/g, "'").replace(/^the /,"");
+    if (Object.hasOwn(NICK,s)) s = NICK[s];
+    if (!s) return null;
     let i = s === "hercules cluster" ? PLACE_NAMES.get(s) : byName.get(s)?.[0];
     if (i == null) i = far.byName.get(s.replace(/^(m|ngc|ic)(\d)/, (_, a, b) => (a === "m" ? a : a + " ") + b));
     if (i == null) i = PLACE_NAMES.get(s) ?? PLACE_NAMES.get(s.replace(/ (cluster|supercluster)$/, ""));
@@ -2253,30 +2342,218 @@ void main(){
       if (picked === i) showCard(i);
     });
   };
-  $("qgo").onclick = () => {
-    const q = $("q").value.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/^the /, "");
-    if (PLANETS.test(q)) return say("The Moon and planets are left out. Everything here is a star or farther.");
-    if (NEBULAS.test(q)) return say("That is a cloud of gas. This map has stars, star clusters, galaxies and quasars.");
-    if (q in AT_STOP) return void goStop(AT_STOP[q]);
-    const i = find();
-    if (i == null) return say("That one isn't in the catalogs. Try Vega, Andromeda, M87 or Coma Cluster.");
-    if (i === S.sol) return goHome();
+  function selectObject(i) {
+    tab("");
+    if (i === S.sol) return $("home").click();
     visit(i);
     const other = far.is(i) ? null : twins(i).find((k) => k !== i);
     if (other != null && !/hip/i.test($("q").value) && !/^\d+$/.test($("q").value.trim()))
       say(
         `Two stars share the name ${S.name[i]}. ${S.hip[i] ? "This is HIP " + S.hip[i] + ". " : ""}${S.hip[other] ? `Search for HIP ${S.hip[other]} to see the other.` : "The other is its close companion."}`,
       );
+  }
+
+  /* One finder for whole patterns, individual objects and familiar nicknames. */
+  const objectType = i => !far.is(i) ? "Star" : far.kind(i) === "place" ? "Galaxy cluster"
+    : far.kind(i) === "cluster" ? "Star cluster" : far.kind(i) === "deep" && far.quasar(i) ? "Quasar" : "Galaxy";
+  const patternNames = {
+    Ori:"The Hunter", UMa:"Great Bear · Big Dipper", UMi:"Little Bear · Little Dipper",
+    Cas:"The W shape", Sco:"Scorpion", Peg:"Winged horse", And:"Chained princess",
+    Her:"The hero", Boo:"The herdsman",
+  };
+  const patternTitle = c => patternNames[c.id] || (c.name === c.en ? c.name : c.en);
+  // Project the catalog lines onto each pattern's own patch of sky.
+  function patternIcon(c) {
+    const svg = $("browse-cons").querySelector("svg").cloneNode(false);
+    const axis = norm(conCentre(c)), right = norm(cross(axis,[0,0,1])), up = cross(right,axis);
+    const points = new Map(c.ids.map(i => {
+      const d = norm(pos(i,cam.y));
+      return [i,[dot(d,right), -dot(d,up)]];
+    }));
+    const scale = 11 / Math.max(.001,...Array.from(points.values(),p=>Math.hypot(...p)));
+    const xy = i => points.get(i).map(x=>(14+x*scale).toFixed(2));
+    const path = document.createElementNS(svg.namespaceURI,"path");
+    path.setAttribute("d",c.segs.map(([a,b])=>"M"+xy(a)+"L"+xy(b)).join(""));
+    path.setAttribute("stroke-width",".8");
+    svg.append(path);
+    for (const i of c.ids) {
+      const dot = document.createElementNS(svg.namespaceURI,"circle"), [x,y] = xy(i);
+      dot.setAttribute("cx",x);
+      dot.setAttribute("cy",y);
+      dot.setAttribute("r","1.1");
+      dot.setAttribute("fill","currentColor");
+      dot.setAttribute("stroke","none");
+      svg.append(dot);
+    }
+    return svg;
+  }
+  const patternItem = c => ({
+    kind:"cons", name:c.name, detail:c.name === patternTitle(c) ? "Constellation" : "Constellation · "+patternTitle(c), c,
+    pick:()=>selectPattern(c),
+  });
+  const objectItem = (i,description) => ({
+    kind:far.is(i) ? "galaxies" : "stars", name:label(i), detail:description || objectType(i),
+    pick:()=>selectObject(i),
+  });
+  const planetItem = w => ({kind:"planets", name:w.name, detail:"Planet", pick:()=>openWorld(w.i)});
+  const stopItem = (name,k,detail) => ({
+    kind:"galaxies", name, detail, pick:()=>{tab("out"); goStop(k);},
+  });
+  let category = "", results = [];
+  function listMatches(title,items) {
+    results = items;
+    $("match-title").textContent = title;
+    const list = $("matches");
+    list.replaceChildren();
+    for (const item of items) {
+      const b = document.createElement("button"), words = document.createElement("div"), sub = document.createElement("span");
+      b.dataset.kind = item.kind;
+      if (item.c) b.dataset.constellation = item.c.id;
+      sub.textContent = item.detail;
+      words.append(item.name,sub);
+      b.append(item.c ? patternIcon(item.c) : $("browse-"+item.kind).querySelector("svg").cloneNode(true), words);
+      b.onclick = item.pick;
+      list.append(b);
+    }
+    list.scrollTop = 0;
+  }
+  const starDistance = i => S.est[i] ? "Distance uncertain" : (distSun(i)*LY).toLocaleString("en-US",{maximumFractionDigits:1})+" light-years away";
+  function setCategory(key) {
+    category = key;
+    for (const b of $("browse").querySelectorAll("[aria-pressed]"))
+      b.setAttribute("aria-pressed", b.id === "browse-"+(key === "members" ? "stars" : key));
+    $("fly").hidden = true;
+    $("flight-tools").setAttribute("aria-expanded","false");
+  }
+  function browse(key) {
+    if (panel !== "star") tab("star");
+    setCategory(key);
+    $("q").value = "";
+    say("");
+    if (key === "stars") {
+      const bright = flareFrom("eye").find(i=>alt(norm(pos(i,TODAY)))>10);
+      const favorites = new Map();
+      if (bright != null) favorites.set(bright,"A bright star above your horizon at 9 pm");
+      for (const [name,why] of [
+        ["polaris","The North Star"],["sirius","The brightest star in the night sky"],
+        ["proxima centauri","Our nearest star beyond the Sun"],["betelgeuse","A red supergiant in Orion"],
+        ["rigel","A blue star in Orion"],["vega","A bright star in the Lyre"],
+      ]) {
+        const i = byName.get(name)?.[0];
+        if (i != null && !favorites.has(i)) favorites.set(i,why);
+      }
+      return listMatches("Pick a single star",Array.from(favorites,([i,why])=>objectItem(i,why)));
+    }
+    if (key === "members") {
+      const ids = [...sel.ids].sort((a,b)=>Number(!!S.name[b])-Number(!!S.name[a]) || appMag(a)-appMag(b));
+      return listMatches("Stars in "+sel.name,ids.map(i=>objectItem(i,starDistance(i))));
+    }
+    if (key === "cons") {
+      const picks = [star0.id,"Ori","UMa","Cas","Cru","Cyg","Leo","Sco"];
+      const ordered = [...new Set(picks.map(id=>cons.find(c=>c.id===id)))].filter(Boolean);
+      listMatches("Pick a whole star pattern",ordered.map(patternItem));
+      const all = document.createElement("button");
+      all.textContent = "All "+cons.length+" constellations, A–Z";
+      all.id = "all-cons";
+      all.onclick = () => {
+        listMatches("All constellations · A–Z",cons.map(patternItem));
+        $("matches").firstElementChild.focus({preventScroll:true});
+      };
+      $("matches").append(all);
+      return;
+    }
+    if (key === "galaxies") {
+      const choices = [stopItem("Milky Way",2,"Our home galaxy")];
+      for (const [name,why] of [["m31","Our large spiral neighbor"],["m51","Two galaxies interacting"],
+        ["m104","A galaxy shaped like a hat"],["large magellanic cloud","A companion of the Milky Way"],["m33","A nearby spiral galaxy"]]) {
+        const i = far.byName.get(name);
+        if (i != null) choices.push(objectItem(i,why));
+      }
+      return listMatches(far.ready ? "Pick a galaxy" : farFailed ? "Galaxy catalog unavailable" : "Loading galaxies…",far.ready ? choices : []);
+    }
+    listMatches("",[]);
+  }
+  for (const key of ["stars","cons","galaxies"])
+    $("browse-"+key).onclick = () => browse(category === key ? "" : key);
+  $("flight-tools").onclick = () => {
+    $("fly").hidden = !$("fly").hidden;
+    $("flight-tools").setAttribute("aria-expanded",!$("fly").hidden);
+  };
+  function searchSky() {
+    const q = plain($("q").value).replace(/^the /,"");
+    setCategory("");
+    say("");
+    if (!q) return listMatches("",[]);
+    if (q === "moon" || q === "pluto") return listMatches("The Moon and Pluto are left out of this map.",[]);
+    if (NEBULAS.test(q)) return listMatches("That’s a cloud of gas. Try a star or constellation instead.",[]);
+    const hits = [], seen = new Set();
+    const addHit = (item, terms) => {
+      const names = terms.map(plain);
+      const rank = names.includes(q) ? 0 : names.some(s=>s.startsWith(q)) ? 1 : 2;
+      if (rank === 2 && !names.some(s=>s.includes(q))) return;
+      const key = item.kind+":"+item.name;
+      if (!seen.has(key)) hits.push({...item,rank});
+      seen.add(key);
+    };
+    for (const w of solarSystem.worlds) addHit(planetItem(w),[w.name]);
+    for (const c of cons) addHit(patternItem(c),[c.name,c.en,patternTitle(c),...patternTitle(c).split(" · ")]);
+    if (Object.hasOwn(AT_STOP,q)) addHit(stopItem(q==="milky way" ? "Milky Way" : far.STOPS[AT_STOP[q]].mark, AT_STOP[q],"Journey stop"),[q]);
+    const direct = find();
+    if (direct != null) {
+      const exact = Object.hasOwn(NICK,q) || far.byName.has(q) || PLACE_NAMES.has(q) || /^(hip |hip|ngc |ngc|ic |ic|m|messier )?\d+$/.test(q);
+      addHit(objectItem(direct),[label(direct),exact ? q : ""]);
+    }
+    for (const [alias,name] of Object.entries(NICK)) {
+      const i = byName.get(name)?.[0] ?? far.byName.get(name);
+      if (i!=null) addHit(objectItem(i),[alias,label(i)]);
+    }
+    // Keep catalog numbers exact. In particular, M1 must never send someone to M100.
+    if (!/^(?:(?:hip|ngc|ic|m|messier) ?)?\d+$/.test(q))
+      for (const collection of [named,far.named])
+        for (const i of collection) {
+          const name = label(i);
+          if (plain(name).includes(q)) addHit(objectItem(i),[name]);
+        }
+    for (const [s,i] of PLACE_NAMES) addHit(objectItem(i),[s,label(i)]);
+    hits.sort((a,b)=>a.rank-b.rank);
+    const noMatch = "That one isn't in the catalogs. Try a category above.";
+    listMatches(hits.length ? "Choose a match" : noMatch,hits.slice(0,8));
+  }
+  $("q").oninput = searchSky;
+  $("qgo").onclick = () => {
+    const q = plain($("q").value).replace(/^the /,"");
+    if (!q) return $("q").focus();
+    if (/^(planets?|solar system)$/.test(q)) return openWorld();
+    if (/^stars?$/.test(q)) return browse("stars");
+    if (/^constellations?$/.test(q)) return browse("cons");
+    if (q === "galaxies") return browse("galaxies");
+    searchSky();
+    if (results.length === 1 || (results[0]?.rank === 0 && results[1]?.rank !== 0)) results[0].pick();
+    else if (results.length) $("matches").firstElementChild.focus({preventScroll:true});
   };
   $("q").onkeydown = (e) => {
-    if (e.key === "Enter") $("qgo").click();
+    if (e.key === "ArrowDown" && results.length) {
+      e.preventDefault();
+      $("matches").firstElementChild.focus();
+    }
+    if (e.key === "Enter") {
+      // The new planet dialog focuses Close. Don't let this same Enter press activate it.
+      e.preventDefault();
+      $("qgo").click();
+    }
+  };
+  $("matches").onkeydown = e => {
+    if (!["ArrowDown","ArrowUp"].includes(e.key)) return;
+    e.preventDefault();
+    const next = e.key === "ArrowUp" ? e.target.previousElementSibling || $("q") : e.target.nextElementSibling;
+    next?.focus();
   };
   $("rnd").onclick = () => {
     /* half the time a star, half the time something past the stars that has a proper name */
     const stars = named.filter((i) => i !== S.sol && !S.est[i] && S.name[i].length > 3 && !/ /.test(S.name[i])),
       others = far.named.filter((i) => i < far.CLU && /[A-Z][a-z]{3,}|^M\d|^3C/.test(label(i))),
       l = others.length && Math.random() < 0.5 ? others : stars;
-    visit(l[Math.floor(Math.random() * l.length)]);
+    selectObject(l[Math.floor(Math.random() * l.length)]);
   };
   for (const [b, d] of [
     ["fw", 1],
@@ -2717,6 +2994,11 @@ void main(){
     return hit?.i ?? pick(x, y, rad);
   }
   function playPoint(x, y, rad) {
+    const world = planetAt(x,y);
+    if (world) return openWorld(world.i);
+    const pattern = patternAt(x,y);
+    if (pattern) return selectPattern(pattern.c);
+    targetPlanet = -1;
     const first = !started, i = pointAt(x, y, rad);
     if (first && (i < 0 || $("free").disabled)) return;
     if (first) begin("star");
@@ -2856,7 +3138,7 @@ void main(){
       return;
     }
     if (
-      /INPUT|SELECT/.test(e.target.tagName) ||
+      e.defaultPrevented || /INPUT|SELECT/.test(e.target.tagName) ||
       e.metaKey ||
       e.ctrlKey ||
       e.altKey ||
@@ -2926,8 +3208,9 @@ void main(){
       ov.classList.remove("hit");
     }
     if (want && !dragging) {
-      hover = pointAt(want[0], want[1], 12);
-      ov.classList.toggle("hit", hover >= 0);
+      const overLabel = planetAt(...want) || patternAt(...want);
+      hover = overLabel ? -1 : pointAt(want[0], want[1], 12);
+      ov.classList.toggle("hit", !!overLabel || hover >= 0);
       want = null;
     }
     if (t - lastS > 140) {
@@ -3003,6 +3286,7 @@ void main(){
   }
   /* move to a new place; on the ground, the sky wheels round to its new position */
   function setPlace(p) {
+    targetPlanet = -1;
     PLACE = p;
     try {
       localStorage.setItem(KEYS[0], JSON.stringify(p));
@@ -3196,21 +3480,13 @@ void main(){
       image.src = packed ? packed.textContent.trim() : "oldest-light.png";
       await image.decode();
       far.setOldest(image);
-      const dl = $("names");
-      for (const i of far.named)
-        if (/[A-Z][a-z]{3,}|^M\d|^3C/.test(label(i))) {
-          const o = document.createElement("option");
-          o.value = label(i).replace(/ \((M\d+|NGC \d+|IC \d+)\)$/, "");
-          dl.append(o);
-        }
-      for (const q of far.PLACES) {
-        const o = document.createElement("option");
-        o.value = q.name;
-        dl.append(o);
-      }
     } catch (e) {
       console.error(e);
       farFailed = true;
+    }
+    if (panel === "star") {
+      if (category === "galaxies") browse("galaxies");
+      else if ($("q").value) searchSky();
     }
     paintStops();
   }
@@ -3236,14 +3512,7 @@ void main(){
       wireCons(list);
       star0 = pickStar0();
       cam.f = groundLook();
-      sel = star0;
-      $("con").innerHTML = "";
-      for (const c of cons) {
-        const o = document.createElement("option");
-        o.value = c.id;
-        o.textContent = c.name;
-        $("con").append(o);
-      }
+      choose(star0);
       setYear(cam.y);
       requestAnimationFrame(frame);
     };
@@ -3260,15 +3529,8 @@ void main(){
     }
     if (!ready) prep();
     for (let i = 0; i < S.n; i++) if (S.name[i]) named.push(i);
-    const real = named.filter((i) => !/^\d| [A-Z][A-Za-z]{2}$/.test(S.name[i]) || S.name[i].length > 9);
-    const dl = $("names");
-    for (const n of [...new Set(real.map((i) => (i === S.sol ? "Sun" : S.name[i])))].sort()) {
-      const o = document.createElement("option");
-      o.value = n;
-      dl.append(o);
-    }
     if (!started) $("sub").textContent = dateText;
-    $("start").disabled = $("tour").disabled = $("free").disabled = false;
+    $("planets").disabled = $("start").disabled = $("tour").disabled = $("free").disabled = false;
     loadFar();
   }
   load().catch((e) => {
