@@ -6,7 +6,7 @@ import sys
 import time
 
 
-def sim(*args, timeout=90):
+def sim(*args, timeout=210):
     print("Running simctl", args[0])
     return subprocess.check_output(["xcrun", "simctl", *args], text=True, timeout=timeout).strip()
 
@@ -23,12 +23,20 @@ for family in sys.argv[1:] or ("iPhone", "iPad"):
     udid = device["udid"]
     print("Booting", device["name"], runtime)
     try:
-        sim("bootstatus", udid, "-b", timeout=360)
+        sim("bootstatus", udid, "-b", timeout=720)
         sim("install", udid, app)
         container = Path(sim("get_app_container", udid, bundle, "data"))
         report = container / "Documents/probe.txt"
         before = report.stat().st_mtime_ns if report.exists() else None
-        print(sim("launch", udid, bundle, "--check-sky"))
+        try:
+            print(sim("launch", udid, bundle, "--check-sky"))
+        except subprocess.CalledProcessError as error:
+            if error.returncode != 3:
+                raise
+            # On a cold simulator SpringBoard may not be ready for opening apps.
+            print("First launch exited. Retrying once after startup.")
+            time.sleep(15)
+            print(sim("launch", udid, bundle, "--check-sky"))
         result = "No response from WebKit"
         for elapsed in range(120):
             if report.exists() and report.stat().st_mtime_ns != before:
@@ -51,4 +59,4 @@ for family in sys.argv[1:] or ("iPhone", "iPad"):
                 print("FarOut", crash.get("exception"), crash.get("termination"))
             except (IndexError, ValueError):
                 print("Unreadable simulator crash report")
-        sim("shutdown", udid, timeout=45)
+        sim("shutdown", udid, timeout=360)

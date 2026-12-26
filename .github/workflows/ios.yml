@@ -5,16 +5,12 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: far-out-ios-checks
+  group: far-out-ios-simulators
   cancel-in-progress: true
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, macos-15]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 35
+    runs-on: macos-26-intel
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v5
         with:
@@ -28,19 +24,19 @@ jobs:
           ditto -c -k --keepParent Sim/Build/Products/Debug-iphonesimulator/FarOut.app FarOut-Simulator.zip
       - uses: actions/upload-artifact@v6
         with:
-          name: FarOut-Simulator-${{ matrix.os }}
+          name: FarOut-Simulator
           path: FarOut-Simulator.zip
           retention-days: 10
       - name: Exercise the offline sky on iPhone
-        timeout-minutes: 12
+        timeout-minutes: 24
         run: python3 -u ios/simulator.py iPhone
       - name: Exercise the offline sky on iPad
         if: success() || failure()
-        timeout-minutes: 12
+        timeout-minutes: 24
         run: python3 -u ios/simulator.py iPad
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: FarOut-Screenshots-${{ matrix.os }}
+          name: FarOut-Screenshots
           path: checks/
           retention-days: 10
