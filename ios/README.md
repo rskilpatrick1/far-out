@@ -12,9 +12,13 @@ Download the **whole branch**. Keep the sky engine, data and tools next to this 
 
 Xcode runs `../tools/build_single_file.py` with `--ios` at build time. It combines the shared WebGL sky, local data, fonts and images with `controls.html` and `device.js`. Swift presents the resulting bundle resource in WKWebView, with Core Location, Core Motion, haptics and system sharing. The web app and its offline HTML export omit these controls. See the [sky map documentation](../README.md) for sources, accuracy and licenses.
 
+## TestFlight
+
+The [TestFlight setup guide](beta/TestFlight.md) covers Apple account setup, signing and release from Windows or a Mac. The [beta notes](beta/TestInformation.md) include the description, testing instructions and review notes. The unsigned device archive and the simulator app serve different purposes. Neither can be installed directly on an iPhone.
+
 ## Run on a device
 
-In **FarOut → Signing & Capabilities**, select your own development team and enable automatic signing. The proposed identifier is `com.rskilpatrick.farout`. Change it if it is unavailable to your team. Select a paired device, enable Developer Mode if prompted and run the app. See [Apple’s device setup guide](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices). The project contains no signing credentials. For a [TestFlight beta](https://developer.apple.com/testflight/), use a registered app identifier, a distribution team and a matching App Store Connect record. Archive and validate a signed Release build in Xcode before uploading.
+In **FarOut → Signing & Capabilities**, select your own development team and enable automatic signing. The proposed identifier is `com.rskilpatrick.farout`. If your team needs another identifier, update both target configurations, the release checks, simulator script and documentation together. Select a paired device, enable Developer Mode if prompted and run the app. See [Apple’s device setup guide](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices). The project contains no signing credentials. For a [TestFlight beta](https://developer.apple.com/testflight/), use a registered app identifier, a distribution team and a matching App Store Connect record. Archive and validate a signed Release build in Xcode before uploading.
 
 ## Privacy
 

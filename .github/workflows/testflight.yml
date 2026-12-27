@@ -29,6 +29,8 @@ jobs:
             [[ "$(git rev-parse HEAD)" == "$head" ]]
           fi
           echo "build=$build" >> "$GITHUB_OUTPUT"
+      - name: Check release controls without Apple credentials
+        run: python3 tests/test_release.py
       - name: Build and verify the unsigned iOS device archive
         env:
           BUILD: ${{ steps.version.outputs.build }}
