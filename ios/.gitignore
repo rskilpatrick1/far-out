@@ -3,3 +3,10 @@ xcuserdata/
 DerivedData/
 build/
 Sky.html
+*.xcarchive/
+*.ipa
+*.p8
+*.p12
+*.mobileprovision
+*.keychain-db
+__pycache__/

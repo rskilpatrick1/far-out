@@ -1,0 +1,72 @@
+name: Far Out TestFlight
+on:
+  push:
+    branches: [ios-app]
+    tags: ['farout-beta-*']
+    paths-ignore: ['**/*.md', 'ios/beta/**']
+permissions:
+  contents: read
+jobs:
+  archive:
+    runs-on: macos-26-intel
+    timeout-minutes: 25
+    outputs:
+      build: ${{ steps.version.outputs.build }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - id: version
+        name: Select a build number
+        shell: bash
+        run: |
+          set -euo pipefail
+          build=1
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$GITHUB_REF_NAME" =~ ^farout-beta-([1-9][0-9]{0,3})$ ]]
+            build="${BASH_REMATCH[1]}"
+            head=$(git ls-remote --exit-code origin refs/heads/ios-app | cut -f1)
+            [[ "$(git rev-parse HEAD)" == "$head" ]]
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+      - name: Build and verify the unsigned iOS device archive
+        env:
+          BUILD: ${{ steps.version.outputs.build }}
+        run: |
+          xcodebuild -version
+          python3 ios/release.py archive out/FarOut.xcarchive --build "$BUILD"
+          ditto -c -k --keepParent out/FarOut.xcarchive FarOut-Unsigned.xcarchive.zip
+      - uses: actions/upload-artifact@v6
+        with:
+          name: FarOut-Unsigned-Archive
+          path: FarOut-Unsigned.xcarchive.zip
+          if-no-files-found: error
+          retention-days: 10
+  upload:
+    if: github.ref_type == 'tag' && github.repository == 'rskilpatrick1/far-out'
+    needs: archive
+    environment: testflight
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v6
+        with:
+          name: FarOut-Unsigned-Archive
+      - name: Check approved revision and restore the device archive
+        env:
+          APPROVED_SHA: ${{ vars.TESTFLIGHT_APPROVED_SHA }}
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$APPROVED_SHA" ]]
+          ditto -x -k FarOut-Unsigned.xcarchive.zip .
+      - name: Sign with Apple and upload to App Store Connect
+        env:
+          BUILD: ${{ needs.archive.outputs.build }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: python3 ios/release.py upload FarOut.xcarchive --build "$BUILD"
