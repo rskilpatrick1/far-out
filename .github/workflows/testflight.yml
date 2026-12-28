@@ -64,11 +64,14 @@ jobs:
           set -euo pipefail
           [[ "$(git rev-parse HEAD)" == "$APPROVED_SHA" ]]
           ditto -x -k FarOut-Unsigned.xcarchive.zip .
-      - name: Sign with Apple and upload to App Store Connect
+      - name: Sign with the distribution certificate and upload to App Store Connect
         env:
           BUILD: ${{ needs.archive.outputs.build }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          IOS_DISTRIBUTION_P12: ${{ secrets.IOS_DISTRIBUTION_P12 }}
+          IOS_P12_PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
+          IOS_APP_PROFILE: ${{ secrets.IOS_APP_PROFILE }}
         run: python3 ios/release.py upload FarOut.xcarchive --build "$BUILD"

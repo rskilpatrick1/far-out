@@ -1,9 +1,14 @@
 """Build and inspect a device archive. Only 'upload' contacts Apple for signing."""
 import argparse
+import base64
+from contextlib import contextmanager
+from datetime import datetime, timezone
 import os
 from pathlib import Path
 import plistlib
 import re
+import secrets
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -84,7 +89,71 @@ def create_archive(archive, build):
 def export_options(team):
     require(re.fullmatch(r"[A-Z0-9]{10}", team), "Invalid Apple development team ID")
     return dict(method="app-store-connect", destination="upload", teamID=team,
-                signingStyle="automatic", uploadSymbols=True, manageAppVersionAndBuildNumber=False)
+                uploadSymbols=True, manageAppVersionAndBuildNumber=False)
+
+
+def distribution_options(options, profile):
+    team = options["teamID"]
+    ent = profile["Entitlements"]
+    require(profile.get("TeamIdentifier") == [team] and "iOS" in profile["Platform"],
+            "Provisioning profile belongs to another team or platform")
+    require(ent.get("application-identifier") == f"{team}.{BUNDLE}", "Wrong bundle ID in profile")
+    require(not profile.get("ProvisionedDevices") and not profile.get("ProvisionsAllDevices")
+            and not ent.get("get-task-allow") and ent.get("beta-reports-active") is True,
+            "Expected an App Store distribution profile")
+    require(profile["ExpirationDate"] > datetime.now(timezone.utc).replace(tzinfo=None),
+            "Expired provisioning profile")
+    uuid = profile["UUID"]
+    require(re.fullmatch(r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", uuid),
+            "Invalid profile UUID")
+    options.update(signingStyle="manual", signingCertificate="Apple Distribution",
+                   provisioningProfiles={BUNDLE: uuid})
+    return uuid
+
+
+@contextmanager
+def distribution_identity(folder, options, credentials):
+    p12, password, mobile = credentials
+    require(all(credentials), "Missing Apple Distribution identity or profile")
+    p12_file = folder / "Distribution.p12"
+    profile_file = folder / "App.mobileprovision"
+    p12_file.write_bytes(base64.b64decode(p12.strip(), validate=True))
+    profile_file.write_bytes(base64.b64decode(mobile.strip(), validate=True))
+
+    def security(*args):
+        # Never include a failed command's arguments (including passwords) in logs.
+        result = subprocess.run(["security", *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        require(result.returncode == 0, f"macOS security {args[0]} failed")
+        return result.stdout
+
+    profile = plistlib.loads(security("cms", "-D", "-i", profile_file))
+    uuid = distribution_options(options, profile)
+    profiles = Path.home() / "Library/Developer/Xcode/UserData/Provisioning Profiles"
+    profiles.mkdir(parents=True, exist_ok=True)
+    installed = profiles / f"{uuid}.mobileprovision"
+    keychain = folder / "Release.keychain-db"
+    prior = shlex.split(security("list-keychains", "-d", "user").decode())
+    session = secrets.token_hex(32)
+    security("create-keychain", "-p", session, keychain)
+    try:
+        security("unlock-keychain", "-p", session, keychain)
+        security("import", p12_file, "-P", password, "-T", "/usr/bin/codesign", "-k", keychain)
+        security("set-key-partition-list", "-S", "apple-tool:,apple:,codesign:", "-s", "-k", session, keychain)
+        security("list-keychains", "-d", "user", "-s", keychain, *prior)
+        identities = security("find-identity", "-v", "-p", "codesigning", keychain).decode()
+        require("Apple Distribution:" in identities and options["teamID"] in identities,
+                "Missing valid Apple Distribution signing identity")
+        with installed.open("xb") as dest:
+            dest.write(profile_file.read_bytes())
+        try:
+            yield
+        finally:
+            installed.unlink(missing_ok=True)
+    finally:
+        try:
+            security("list-keychains", "-d", "user", "-s", *prior)
+        finally:
+            security("delete-keychain", keychain)
 
 
 def upload(archive):
@@ -97,7 +166,9 @@ def upload(archive):
             "Invalid API issuer ID")
     require(key.startswith("-----BEGIN PRIVATE KEY-----") and key.endswith("-----END PRIVATE KEY-----"),
             "Missing App Store Connect private key")
-    with tempfile.TemporaryDirectory() as folder:
+    credentials = [os.environ.pop(name, "") for name in
+                   ("IOS_DISTRIBUTION_P12", "IOS_P12_PASSWORD", "IOS_APP_PROFILE")]
+    with tempfile.TemporaryDirectory() as folder, distribution_identity(Path(folder), options, credentials):
         auth = Path(folder).resolve() / f"AuthKey_{key_id}.p8"
         export = auth.parent / "ExportOptions.plist"
         auth.touch(mode=0o600)
@@ -106,7 +177,7 @@ def upload(archive):
         subprocess.run([
             "xcodebuild", "-exportArchive", "-archivePath", archive,
             "-exportPath", auth.parent / "export", "-exportOptionsPlist", export,
-            "-allowProvisioningUpdates", "-authenticationKeyPath", auth,
+            "-authenticationKeyPath", auth,
             "-authenticationKeyID", key_id, "-authenticationKeyIssuerID", issuer,
         ], check=True)
 
