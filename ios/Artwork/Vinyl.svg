@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 512 512" role="img">
+  <title>Far Out — Vinyl</title>
+  <rect width="512" height="512" fill="#202035"/>
+  <path d="M116 370V226A84 84 0 0 1 200 142H291M116 257H183" fill="none" stroke="#edb56b" stroke-width="66" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M116 370V226A84 84 0 0 1 200 142H291M116 257H183" fill="none" stroke="#202035" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="326" cy="300" r="83" fill="none" stroke="#ef8e52" stroke-width="32"/>
+  <circle cx="326" cy="300" r="40" fill="none" stroke="#f6d596" stroke-width="24"/>
+  <circle cx="389" cy="142" r="30" fill="#ed6452"/>
+</svg>
