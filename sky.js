@@ -797,8 +797,7 @@
     set(bed.glint, 0.026 * k(6.2, 8, x) * hush);
     set(bed.old, 0.17 * k(10.22, 10.5, x));
   }
-  // Each flight gets its own phrase. Leave space for the light-arrival chimes
-  // and let the measured oldest-light chord play on its own.
+  // Each flight gets its own phrase. The measured oldest-light chord plays on its own.
   const score = {
     near: [
       [[0, [50, 57, 64], .059, 5.1], [4.1, [43, 54, 59, 62], .064, 5.7]],
@@ -1050,7 +1049,7 @@
   }
 
   /* ---------- a flash of light sent from home tonight ----------
-     Everything it reaches sounds as it arrives. Past a few billion light-years, space stretches faster than the
+     Manual flashes play arrival tones. Past a few billion light-years, space stretches faster than the
      light can cross it, so the arrivals slow down and then stop. */
   let flare = null;
   function flareFrom(id) {
@@ -1065,7 +1064,7 @@
     }
     return far.members(id);
   }
-  /* still: play them in the same order and rhythm, but without drawing the flash */
+  /* still: show the arrivals without drawing the expanding sphere */
   function sendFlash(id, secs = 8, still = false) {
     stopLoops();
     endFlash();
@@ -1078,7 +1077,7 @@
     const p = { id, secs, span, m: hit, still, t0: performance.now() + 60, k: 0, notes: [], last: null };
     for (const x of hit) {
       x.at = (x.years / span) * secs;
-      p.notes.push(tone(x.i, x.at + 0.06, v));
+      if (!outOn) p.notes.push(tone(x.i, x.at + 0.06, v));
     }
     flare = p;
     return new Promise((done) => {
@@ -1763,7 +1762,7 @@ void main(){
     const d = add(cam.p, prev, -1),
       L = len(d);
     moved = d;
-    if (L < 0.02 || !ac || sphere || flare || t - lastPass < (len(cam.p) > 3000 ? 170 : 75)) {
+    if (outOn || L < 0.02 || !ac || sphere || flare || t - lastPass < (len(cam.p) > 3000 ? 170 : 75)) {
       prev = cam.p.slice();
       return;
     }
@@ -2890,6 +2889,7 @@ void main(){
     oldest: () => "The oldest light there is. It still arrives from every direction, and this pattern is a real map of it. The hum is the same pattern as sound.",
   };
   const FLASH = "A flash of light leaves home tonight. Each one sounds when the light arrives.";
+  const GUIDED_FLASH = "A flash of light leaves home tonight. Watch the rings appear as it arrives.";
   const outReady = () => {
     if (far.ready) return true;
     say(farFailed ? "The galaxy catalogs didn't load. Reload the page to try again." : "The galaxies are still loading. Try again in a moment.");
@@ -2972,6 +2972,7 @@ void main(){
     initAudio();
     stopLoops();
     endFlash();
+    silence();
     showCard(-1);
     stopOut();
     const id = ++outId,
@@ -2986,12 +2987,12 @@ void main(){
       from = D < 1000 ? 0 : Math.max(0, far.STOPS.findIndex((q) => q.view > D * 1.3));
     /* for each stop: milliseconds to get there, to read, and then what happens */
     const PLAN = {
-      near: [5200, 3600, () => (say(FLASH), sendFlash("near", 7))],
+      near: [5200, 3600, () => (say(GUIDED_FLASH), sendFlash("near", 7))],
       eye: [6000, 8000],
       milky: [7500, 2600, () => sendFlash("milky", 5, true)],
       local: [7000, 4200, () => sendFlash("local", 4.5, true)],
       virgo: [6200, 2600, () => sendFlash("virgo", 5, true)],
-      web: [6400, 3200, () => (say(FLASH), sendFlash("web", 7))],
+      web: [6400, 3200, () => (say(GUIDED_FLASH), sendFlash("web", 7))],
       deep: [6400, 7000],
       reach: [6400, 5200, () => sendFlash("reach", 11)],
       oldest: [7600, 8500],

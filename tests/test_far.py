@@ -305,6 +305,7 @@ with sync_playwright() as p:
         go(page, 3, 1500)
         page.wait_for_function("!document.getElementById('send').disabled", timeout=20000)
         page.click("#send")
+        check("manual flashes play arrival tones", page.evaluate("sky.flare.notes.some(Boolean)"))
         page.wait_for_timeout(3000)
         ball = page.evaluate("sky.sphere")
         page.wait_for_timeout(1500)
@@ -359,8 +360,13 @@ with sync_playwright() as p:
             check(f"{how} ends the flight", not page.evaluate("sky.flying||!!sky.flare") and page.is_visible("#tabs") and not page.is_visible("#skip"))
 
         page.wait_for_function("!!sky.flare", timeout=30000)
+        check("guided flashes keep the arrivals without scheduling tones",
+              page.evaluate("sky.flare.m.length > 0 && sky.flare.notes.length === 0"))
+        page.wait_for_function("sky.sphere > 0 && sky.flare?.k > 0", timeout=15000)
         page.keyboard.press("Escape")
         ended("Escape during a flash")
+        page.evaluate("() => { sky.sendFlash('near'); }")
+        check("arrival tones return after leaving the journey", page.evaluate("sky.flare.notes.some(Boolean)"))
         page.click("#allout")
         page.wait_for_timeout(1200)
         page.keyboard.down("w")
