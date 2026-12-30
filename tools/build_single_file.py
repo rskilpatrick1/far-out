@@ -20,6 +20,10 @@ html = read("index.html")
 html = re.sub(r"    <!-- app:head -->.*?<!-- /app:head -->\n", "", html, flags=re.S)
 
 
+icon = base64.b64encode((root / "icons/airwaves-192.png").read_bytes()).decode()
+html = html.replace("./icons/airwaves-192.png", f"data:image/png;base64,{icon}")
+
+
 def font(match):
     data = base64.b64encode((root / match.group(1)).read_bytes()).decode()
     return f"url(data:font/woff2;base64,{data})"

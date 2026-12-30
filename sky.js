@@ -788,15 +788,119 @@
     if (!bed) return;
     const x = Math.log10(Math.max(len(cam.p), 1e-3)),
       k = far.smooth,
-      hush = 1 - 0.75 * k(9.35, 9.95, x),
+      hush = outOn ? 0 : 1 - 0.75 * k(9.35, 9.95, x),
       set = (g, v) => g.gain.setTargetAtTime(v, ac.currentTime, 0.35);
     set(bed.near, 0.022 * (1 - 0.8 * k(3, 5.5, x)) * hush);
     set(bed.deep, 0.03 * k(2.8, 5, x) * hush);
-    set(bed.spiral, 0.037 * k(3.25, 4.45, x) * (1 - k(5.6, 7.2, x)));
+    set(bed.spiral, outOn ? 0 : 0.037 * k(3.25, 4.45, x) * (1 - k(5.6, 7.2, x)));
     set(bed.glint, 0.026 * k(6.2, 8, x) * hush);
     set(bed.old, 0.17 * k(10.22, 10.5, x));
   }
-  /* every note goes through here, apart from the background sound, so all of them can be stopped together */
+  // Each flight gets its own phrase. The measured oldest-light chord plays on its own.
+  const score = {
+    near: [
+      [[0, [50, 57, 64], .059, 5.1], [4.1, [43, 54, 59, 62], .064, 5.7]],
+      [[.42, 62, .13, -.14], [1.21, 69, .085, .16], [2.62, 66, .082, .08],
+       [4.73, 59, .10, -.09], [5.28, 62, .083, -.33], [6.92, 69, .09, .22]],
+      [[7.8, 78, .35]],
+    ],
+    eye: [
+      [[0, [47, 54, 62, 64, 69], .073, 6.7], [5.2, [45, 52, 59, 62], .064, 5.9]],
+      [[.52, 54, .086, -.21], [.93, 62, .082, .17], [1.54, 69, .09, -.07],
+       [2.86, 76, .073, .31], [3.74, 73, .068, .14], [5.72, 64, .09, -.2],
+       [6.58, 69, .084, .25], [8.2, 71, .076, -.24]],
+      [[3.32, 81, -.45], [7, 76, .4]],
+    ],
+    milky: [
+      [[0, [40, 52, 55, 62, 66], .063, 6.1], [4.8, [43, 50, 59, 66], .056, 5.7]],
+      [[.63, 55, .085, -.14], [1.81, 62, .081, .13], [5.31, 59, .075, -.18], [6.85, 66, .072, .25]],
+      [[1.19, 78, -.18], [2.37, 83, .41], [2.99, 81, -.44], [4.16, 76, .16], [5.79, 74, -.35], [7.8, 78, .43]],
+    ],
+    local: [
+      [[0, [50, 57, 64], .054, 5.6], [4.7, [45, 52, 61, 66], .047, 5.8]],
+      [[.92, 62, .082, -.08], [1.7, 69, .063, .22], [4.1, 76, .06, .21], [6.5, 73, .061, -.18]],
+      [[3.22, 78, -.32], [7.68, 71, .4]],
+    ],
+    virgo: [
+      [[.3, [47, 54, 57, 64], .062, 7.1]],
+      [[.62, 59, .09, -.16], [2.26, 66, .073, .15], [3.04, 64, .071, -.14], [5.6, 62, .064, .19]],
+      [[2.7, 81, -.27], [6.3, 78, .31]],
+    ],
+    web: [
+      [[0, [43, 50, 59, 62], .059, 6], [4.2, [45, 52, 59, 64], .054, 5.2]],
+      [[1.14, 62, .076, .11], [1.88, 69, .065, -.15], [4.63, 71, .069, .09], [6.52, 64, .06, -.22]],
+      [[2.38, 78, .43], [3.07, 83, -.33], [5.68, 81, .18], [7.18, 76, -.4]],
+    ],
+    deep: [
+      [[.4, [40, 52, 55, 62, 66], .051, 7.2], [6.1, [43, 50, 59, 66], .045, 6.1]],
+      [[1.32, 55, .072, -.12], [3.55, 62, .059, .14], [7.4, 59, .06, -.13], [9.36, 66, .061, .12]],
+      [[2.2, 78, .34], [5.7, 81, -.3], [8.4, 74, .32], [10.14, 78, -.25]],
+    ],
+    reach: [
+      [[.2, [50, 57, 64], .042, 6.4]],
+      [[1.12, 62, .065, -.08], [3.2, 69, .05, .18]],
+      [[5.7, 76, -.3]],
+    ],
+    home: [
+      [[.3, [50, 57, 64, 66], .053, 7]],
+      [[1, 62, .087, -.14], [1.79, 69, .066, .16], [3.2, 66, .064, .08], [5.24, 62, .058, 0]],
+      [],
+    ],
+  };
+
+  let fadePhrase;
+  function playPhrase(id) {
+    fadePhrase?.();
+    fadePhrase = null;
+    if (!ac || !score[id]) return;
+    const [chords, keys, glints] = score[id], bus = ac.createGain(), send = ac.createGain();
+    const start = ac.currentTime + .04, voices = [];
+    bus.gain.value = .68;
+    bus.connect(out);
+    send.gain.value = .58;
+    bus.connect(send).connect(wet);
+    fadePhrase = () => {
+      const now = ac.currentTime;
+      bus.gain.setTargetAtTime(0, now, .045);
+      for (const voice of voices) voice.stop(now + .25);
+    };
+    function note(delay, pitch, level, pan, kind, duration) {
+      const t = start + delay, hz = 440 * 2 ** ((pitch - 69) / 12);
+      const voice = ac.createStereoPanner ? ac.createStereoPanner() : ac.createGain();
+      if (voice.pan) voice.pan.value = pan;
+      voice.connect(bus);
+      const swell = kind === "swell", glass = kind === "glass";
+      const parts = swell ? [[1, .56, 0], [1, .42, 5], [2, .24, -4], [3, .067, 2]]
+        : glass ? [[1, 1, 0], [2, .28, 3], [3.997, .16, 0], [6.02, .045, 0]]
+        : [[1, .9, 0], [1, .12, -6], [2, .32, 2], [3, .1, -2], [5.025, .04, 0]];
+      for (const [ratio, weight, cents] of parts) {
+        const o = ac.createOscillator(), e = ac.createGain();
+        o.frequency.value = hz * ratio;
+        o.detune.value = cents;
+        const attack = swell ? duration * .34 : glass ? .07 : .022;
+        const d = swell ? duration : duration / ratio ** .44;
+        e.gain.setValueAtTime(0, t);
+        e.gain.linearRampToValueAtTime(level * weight, t + attack);
+        if (swell) {
+          e.gain.linearRampToValueAtTime(level * weight * .72, t + .57 * d);
+          e.gain.linearRampToValueAtTime(0, t + d);
+        } else e.gain.exponentialRampToValueAtTime(.00002, t + d);
+        o.connect(e).connect(voice);
+        o.start(t);
+        o.stop(t + d + .01);
+        voices.push(o);
+      }
+    }
+    for (const [t, pitches, v, d] of chords)
+      pitches.forEach((n, i) => note(t + .16 * i, n, v * (i ? .53 : .87), [0, -.27, .26, -.17, .32][i], "swell", d));
+    for (const [t, n, v, pan] of keys) note(t, n, v, pan, "key", 6.2);
+    for (const [t, n, pan] of glints) {
+      note(t, n, .037, pan, "glass", 5.3);
+      note(t + .67, n, .009, -pan, "glass", 4.5);
+    }
+  }
+
+  /* Interactive chimes can be stopped without interrupting the journey score. */
   function noteBus() {
     const b = ac.createGain(),
       s = ac.createGain();
@@ -944,7 +1048,7 @@
   }
 
   /* ---------- a flash of light sent from home tonight ----------
-     Everything it reaches sounds as it arrives. Past a few billion light-years, space stretches faster than the
+     Manual flashes play arrival tones. Past a few billion light-years, space stretches faster than the
      light can cross it, so the arrivals slow down and then stop. */
   let flare = null;
   function flareFrom(id) {
@@ -959,7 +1063,7 @@
     }
     return far.members(id);
   }
-  /* still: play them in the same order and rhythm, but without drawing the flash */
+  /* still: show the arrivals without drawing the expanding sphere */
   function sendFlash(id, secs = 8, still = false) {
     stopLoops();
     endFlash();
@@ -972,7 +1076,7 @@
     const p = { id, secs, span, m: hit, still, t0: performance.now() + 60, k: 0, notes: [], last: null };
     for (const x of hit) {
       x.at = (x.years / span) * secs;
-      p.notes.push(tone(x.i, x.at + 0.06, v));
+      if (!outOn) p.notes.push(tone(x.i, x.at + 0.06, v));
     }
     flare = p;
     return new Promise((done) => {
@@ -1657,7 +1761,7 @@ void main(){
     const d = add(cam.p, prev, -1),
       L = len(d);
     moved = d;
-    if (L < 0.02 || !ac || sphere || flare || t - lastPass < (len(cam.p) > 3000 ? 170 : 75)) {
+    if (outOn || L < 0.02 || !ac || sphere || flare || t - lastPass < (len(cam.p) > 3000 ? 170 : 75)) {
       prev = cam.p.slice();
       return;
     }
@@ -2781,6 +2885,7 @@ void main(){
     oldest: () => "The oldest light there is. It still arrives from every direction, and this pattern is a real map of it. The hum is the same pattern as sound.",
   };
   const FLASH = "A flash of light leaves home tonight. Each one sounds when the light arrives.";
+  const GUIDED_FLASH = "A flash of light leaves home tonight. Watch the rings appear as it arrives.";
   const outReady = () => {
     if (far.ready) return true;
     say(farFailed ? "The galaxy catalogs didn't load. Reload the page to try again." : "The galaxies are still loading. Try again in a moment.");
@@ -2848,6 +2953,8 @@ void main(){
     }
     if (!outOn) return;
     outOn = false;
+    fadePhrase?.();
+    fadePhrase = null;
     outId++;
     endFlash();
     if (clear) say("");
@@ -2861,6 +2968,7 @@ void main(){
     initAudio();
     stopLoops();
     endFlash();
+    silence();
     showCard(-1);
     stopOut();
     const id = ++outId,
@@ -2875,12 +2983,12 @@ void main(){
       from = D < 1000 ? 0 : Math.max(0, far.STOPS.findIndex((q) => q.view > D * 1.3));
     /* for each stop: milliseconds to get there, to read, and then what happens */
     const PLAN = {
-      near: [5200, 3600, () => (say(FLASH), sendFlash("near", 7))],
+      near: [5200, 3600, () => (say(GUIDED_FLASH), sendFlash("near", 7))],
       eye: [6000, 8000],
       milky: [7500, 2600, () => sendFlash("milky", 5, true)],
       local: [7000, 4200, () => sendFlash("local", 4.5, true)],
       virgo: [6200, 2600, () => sendFlash("virgo", 5, true)],
-      web: [6400, 3200, () => (say(FLASH), sendFlash("web", 7))],
+      web: [6400, 3200, () => (say(GUIDED_FLASH), sendFlash("web", 7))],
       deep: [6400, 7000],
       reach: [6400, 5200, () => sendFlash("reach", 11)],
       oldest: [7600, 8500],
@@ -2893,6 +3001,7 @@ void main(){
         say("");
         for (let n = 0; k > 1 && !far.ready && !farFailed && n < 100; n++) if (!(await rest(200))) return;
         if (k > 1 && !outReady()) return;
+        playPhrase(q.id);
         if (!(await tripTo(q, fly)) || id !== outId) return;
         say(TEXT[q.id]());
         if (!(await rest(read))) return;
@@ -2902,6 +3011,7 @@ void main(){
       if (!(await rest(7000))) return;
       say("");
       $("chapter").textContent = "Returning to Earth";
+      playPhrase("home");
       if ((await goHome()) && id === outId)
         say(`${PLACE.short}, 9 pm tonight. Half of all that is above you now. The other half is under your feet.`);
     } finally {

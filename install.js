@@ -26,7 +26,7 @@
     } else if (apple) {
       help.textContent = "In Safari, tap Share, choose Add to Home Screen, turn on Open as Web App if shown, then tap Add. Open the new icon once while online to save the sky.";
     } else if (/Android/.test(navigator.userAgent)) {
-      help.textContent = "In Chrome, open the browser menu and choose Install app or Add to Home screen.";
+      help.textContent = "In Chrome, tap ⋮ and choose Install and create shortcut, Add to Home screen or Install app. Tap Install if prompted.";
     } else if (/Safari/.test(navigator.userAgent) && !/Chrome|Chromium/.test(navigator.userAgent)) {
       help.textContent = "In Safari on Mac, choose File and then Add to Dock. Open it once while online.";
     } else {
@@ -38,7 +38,7 @@
     if (!dialog.open) dialog.showModal();
     if (registration?.active) checkOffline();
   }
-  el("app-icon").src = "./icons/star-192.png";
+  el("app-icon").src = "./icons/airwaves-192.png";
   install.onclick = el("app-about").onclick = open;
   el("app-close").onclick = () => dialog.close();
   instructions();

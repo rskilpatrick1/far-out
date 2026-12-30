@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 512 512" role="img">
+  <title>Far Out — Airwaves</title>
+  <rect width="512" height="512" fill="#1b2333" />
+  <g transform="translate(0 9)">
+    <g transform="rotate(-24 256 256)">
+      <circle cx="264" cy="256" r="138" fill="#ffdda2" />
+      <path d="M26 256H486" fill="none" stroke="#1b2333" stroke-width="84" stroke-linecap="butt" stroke-linejoin="round" />
+      <path d="M57 234H466" fill="none" stroke="#f5b344" stroke-width="23" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M81 256H442" fill="none" stroke="#ea783c" stroke-width="23" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M105 278H418" fill="none" stroke="#c94f37" stroke-width="23" stroke-linecap="round" stroke-linejoin="round" />
+      <path transform="translate(398 132) scale(0.42)" fill="#ffe6b5" d="M0 -100C10 -31 31 -10 100 0C31 10 10 31 0 100C-10 31 -31 10 -100 0C-31 -10 -10 -31 0 -100Z" />
+    </g>
+  </g>
+</svg>

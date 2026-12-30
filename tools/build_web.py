@@ -10,7 +10,7 @@ import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
 SHARED = (
-    "index.html", "sky.js", "far.js", "planets.js", "install.js", "icons/star-192.png",
+    "index.html", "sky.js", "far.js", "planets.js", "install.js", "icons/airwaves-192.png",
     "planets/mercury.jpg", "planets/venus_atmosphere.jpg", "planets/earth_daymap.jpg",
     "planets/earth_clouds.jpg", "planets/mars.jpg", "planets/jupiter.jpg",
     "planets/saturn.jpg", "planets/uranus.jpg", "planets/neptune.jpg",
@@ -18,7 +18,7 @@ SHARED = (
     "galaxies.csv", "clusters.csv", "deep.csv", "oldest-light.png",
     "fonts/jost-400.woff2", "fonts/jost-500.woff2",
 )
-INSTALL = ("manifest.webmanifest", "icons/star-512.png", "icons/maskable.png", "icons/apple-touch-icon.png")
+INSTALL = ("manifest.webmanifest", "icons/airwaves-512.png", "icons/airwaves-maskable.png", "icons/airwaves-touch.png")
 
 
 def release():

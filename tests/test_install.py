@@ -86,7 +86,7 @@ def test(context, folder, url):
                     encoding="utf-8", newline="\n")
     build(folder)
     # Simulate a deployment where one of the files does not match its declared contents.
-    icon = folder / "icons/star-512.png"
+    icon = folder / "icons/airwaves-512.png"
     original = icon.read_bytes()
     icon.write_bytes(b"partial")
     update = """async () => {
@@ -110,6 +110,13 @@ def test(context, folder, url):
     assert page.title() == "Far Out"
     page.close()
     page = context.new_page()
+    # Closing the last tab starts activation asynchronously. Wait outside the
+    # app's scope so this test cannot reopen a client of the outgoing worker.
+    page.goto(url + "../")
+    page.wait_for_function("""async url => {
+        const reg = await navigator.serviceWorker.getRegistration(url);
+        return reg?.active?.state === "activated" && !reg.waiting && !reg.installing;
+    }""", arg=url)
     page.goto(url)
     page.wait_for_function("window.sky?.far.ready")
     assert page.title() == "New sky"

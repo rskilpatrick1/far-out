@@ -10,7 +10,7 @@ A 3D map of the universe that you can fly through and play as an instrument. It 
 
 Tap a star or its name on the opening sky. Its pitch reflects its size. If it belongs to a visible constellation, up to four other members answer in order of distance. The star card shows when its light left and offers more details. Choose **Play** with the constellation’s name to hear the full pattern.
 
-Choose **Take the journey** for a guided flight of about three minutes. **Stop here** leaves the camera where you are. To take control yourself, drag, zoom or choose **Explore**.
+Choose **Take the journey** for a guided flight of about three minutes. Each leg has its own music. The rings of light stay silent during the tour. You can still hear the stars when you explore on your own. **Stop here** leaves the camera where you are. To take control yourself, drag, zoom or choose **Explore**.
 
 ## Visit the planets
 
