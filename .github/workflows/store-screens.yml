@@ -1,0 +1,31 @@
+name: Far Out store screenshots
+on:
+  push:
+    branches: [store-screens-1.0]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: macos-26
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        family: [iPhone, iPad]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Build the unsigned simulator app
+        run: |
+          xcodebuild -quiet -project ios/FarOut.xcodeproj -scheme FarOut -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath Sim ONLY_ACTIVE_ARCH=NO ARCHS="arm64 x86_64" build
+          ditto Sim/Build/Products/Debug-iphonesimulator/FarOut.app FarOut.app
+          mkdir -p checks
+      - name: Capture the app at native resolution
+        run: python3 -u ios/simulator.py ${{ matrix.family }}
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: Store-${{ matrix.family }}
+          path: checks/
+          retention-days: 14

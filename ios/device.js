@@ -266,16 +266,27 @@ device = (() => {
     try {
       for (let n=0;n<300 && !far.ready;n++) await wait(200);
       if (!far.ready || S.n!==109608 || !gl || gl.isContextLost()) throw Error("Sky failed: "+$("sub").textContent);
-      await wait(1800);
-      $("free").click(); $("browse-cons").click();
-      document.querySelector('[data-constellation="Ori"]').click();
-      $("members").click();
-      if (!$("matches").textContent.includes("Rigel")) throw Error("Orion failed");
-      $("browse-planets").click();
+      const shot = async (name, settle = 4000) => {
+        await wait(settle);
+        send("probe", {result:"SHOT "+name});
+        await wait(22000);
+      };
+      await shot("01-sky");
+      $("planets").click();
       for (let n=0;n<80 && $("globe").style.opacity!=="1";n++) await wait(250);
       if ($("globe").style.opacity!=="1") throw Error("Planet failed: "+$("spin-hint").textContent);
-      await wait(500);
-      send("probe",{result:"OK "+S.n+" stars, "+far.G.n+" galaxies, Orion, Rigel and "+$("world-name").textContent});
+      await shot("02-saturn");
+      $("solar-close").click();
+      $("free").click(); $("browse-cons").click();
+      document.querySelector('[data-constellation="Ori"]').click();
+      await shot("03-orion", 6500);
+      $("members").click();
+      [...$("matches").querySelectorAll("button")].find(b=>b.textContent.includes("Rigel")).click();
+      await shot("04-rigel", 6500);
+      document.querySelector('[data-p="light"]').click();
+      $("bgo").click();
+      await shot("05-light", 8500);
+      send("probe",{result:"OK store captures complete"});
     } catch (error) { send("probe",{result:String(error)}); }
   }
   window.FarOutDevice = {receive};
