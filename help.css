@@ -1,0 +1,23 @@
+@font-face{font-family:Jost;src:url("fonts/jost-400.woff2") format("woff2");font-display:swap}
+@font-face{font-family:Jost;src:url("fonts/jost-500.woff2") format("woff2");font-weight:500;font-display:swap}
+*{box-sizing:border-box}
+html{color-scheme:dark;background:#070e1d;color:#f4f6fc;font:18px/1.55 Jost,system-ui,sans-serif}
+body{margin:0 auto;max-width:42rem;padding:clamp(1.25rem,5vw,3rem) 1.25rem}
+header,footer,header a{display:flex;align-items:center;flex-wrap:wrap;gap:.6rem}
+header,footer{justify-content:space-between}
+header a:first-child{font-size:1.35rem;text-decoration:none;color:inherit;font-weight:500}
+img{border-radius:24%}
+main{margin:3rem 0}
+h1,h2{line-height:1.15;font-weight:500}
+h1{font-size:clamp(2.2rem,7vw,3.2rem);margin:.5rem 0 1.2rem;letter-spacing:-.03em}
+h2{font-size:1.38rem;color:#ffdda2;margin:2rem 0 .5rem}
+p{color:#cbd6e8;margin:.5rem 0 1rem}
+strong{font-weight:500;color:white}
+a{color:#ffbe90;text-underline-offset:4px}
+a:hover{color:white}
+a:focus-visible{outline:2px solid #ffdda2;outline-offset:5px}
+.label{color:#aebdd7;font-size:.88rem;letter-spacing:.04em}
+.lead{font-size:1.2rem;color:#f4f6fc}
+.action{display:inline-block;font-weight:500;padding:.7rem 1.25rem;color:#171b29;background:#ffbe90;border-radius:2rem;text-decoration:none}
+.action:hover{color:#171b29;background:#ffdda2}
+footer{border-top:1px solid #33415b;padding:1rem 0;font-size:.95rem}
