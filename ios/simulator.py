@@ -50,8 +50,9 @@ for family in sys.argv[1:] or ("iPhone", "iPad"):
                 if name not in captured:
                     assert name in ("01-sky", "02-saturn", "03-orion", "04-rigel", "05-light")
                     print("Capturing", name)
-                    sim("io", udid, "screenshot", f"checks/{family}-{name}.png", timeout=150)
+                    sim("io", udid, "screenshot", f"checks/{family}-{name}.png", timeout=420)
                     captured.add(name)
+                    (report.parent / "captured.txt").write_text(name)
             time.sleep(1)
         print(family, result)
         assert len(captured) == 5, captured

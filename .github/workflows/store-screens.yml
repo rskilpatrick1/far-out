@@ -6,8 +6,8 @@ permissions:
   contents: read
 jobs:
   capture:
-    runs-on: macos-26
-    timeout-minutes: 35
+    runs-on: macos-26-intel
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:

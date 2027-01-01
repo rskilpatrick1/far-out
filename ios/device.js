@@ -269,7 +269,10 @@ device = (() => {
       const shot = async (name, settle = 4000) => {
         await wait(settle);
         send("probe", {result:"SHOT "+name});
-        await wait(22000);
+        while (window.finishedShot !== name) {
+          await wait(750);
+          send("captureStatus");
+        }
       };
       await shot("01-sky");
       $("planets").click();

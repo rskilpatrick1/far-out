@@ -158,6 +158,12 @@ final class SkyController: UIViewController, WKNavigationDelegate {
             sheet.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.maxY - 60, width: 1, height: 1)
             present(sheet, animated: true)
         #if DEBUG && targetEnvironment(simulator)
+        case "captureStatus":
+            guard ProcessInfo.processInfo.arguments.contains("--check-sky") else { return }
+            let path = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("captured.txt")
+            if let name = try? String(contentsOf: path, encoding: .utf8) {
+                sky.callAsyncJavaScript("window.finishedShot = name", arguments: ["name": name], in: nil, in: .page)
+            }
         case "probe":
             guard ProcessInfo.processInfo.arguments.contains("--check-sky"), let value = body["result"] as? String else { return }
             let path = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("probe.txt")
