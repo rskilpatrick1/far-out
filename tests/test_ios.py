@@ -76,6 +76,10 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     tap('#matches button:has-text("Rigel")')
     tap("#save-card")
     tap("#ios-tools")
+    for name, path in (("Support", "support.html"), ("Privacy policy", "privacy.html")):
+        link = page.get_by_role("link", name=name, exact=True)
+        assert link.is_visible() and link.get_attribute("href") == "https://rskilpatrick1.github.io/far-out/" + path
+        assert link.bounding_box()["height"] >= 44
     tap("#night")
     tap("#haptics")
     assert evaluate("JSON.parse(sessionStorage.saved).favorites.map(f=>f.name)") == ["Rigel","Orion","Saturn"]
