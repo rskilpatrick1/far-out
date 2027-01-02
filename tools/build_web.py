@@ -3,6 +3,7 @@
 import argparse
 import base64
 import hashlib
+from html import escape
 import json
 from pathlib import Path
 import re
@@ -19,6 +20,24 @@ SHARED = (
     "fonts/jost-400.woff2", "fonts/jost-500.woff2",
 )
 INSTALL = ("manifest.webmanifest", "icons/airwaves-512.png", "icons/airwaves-maskable.png", "icons/airwaves-touch.png")
+
+
+def sync_notices(check):
+    # index.html is also the source for the single-file and iOS bundles.
+    path = ROOT / "index.html"
+    before = path.read_text(encoding="utf-8")
+    start, end = "<!-- bundled notices -->", "<!-- /bundled notices -->"
+    if before.count(start) != 1 or before.count(end) != 1 or before.index(start) >= before.index(end):
+        raise SystemExit("Missing or invalid license markers in index.html")
+    blocks = []
+    for name in ("fonts/OFL.txt", "LICENSE"):
+        notice = (ROOT / name).read_text(encoding="utf-8").strip()
+        blocks.append("<pre>" + escape(notice, quote=False) + "</pre>")
+    after = before.split(start)[0] + start + "\n        " + "\n        ".join(blocks) + "\n        " + end + before.split(end)[1]
+    if after != before:
+        if check:
+            raise SystemExit("Run tools/build_web.py to refresh the bundled licenses.")
+        path.write_text(after, encoding="utf-8", newline="\n")
 
 
 def release():
@@ -60,6 +79,7 @@ if __name__ == "__main__":
     parser.add_argument("--site", type=Path, help="static Site dist directory")
     parser.add_argument("--check", action="store_true", help="fail when the offline list is stale")
     args = parser.parse_args()
+    sync_notices(args.check)
     dest = ROOT / "offline-assets.js"
     data = release()
     if args.check:

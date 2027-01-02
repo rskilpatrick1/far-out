@@ -478,6 +478,9 @@
         dialog p {
           margin: 0 0 8px;
         }
+        #about details { border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+        #about summary { padding: 12px 0; cursor: pointer; color: var(--sun); }
+        #about pre { font: inherit; font-size: 14px; white-space: pre-wrap; user-select: text; }
         @media (max-width: 1140px) {
           #marks button { visibility: hidden; }
           #marks button::before, #marks button[aria-current="true"] { visibility: visible; }
@@ -922,19 +925,171 @@
       </p>
       <h3>Credits</h3>
       <p>
-        <a href="https://github.com/astronexus/HYG-Database">HYG Database</a> by David Nash and
-        <a href="https://github.com/Stellarium/stellarium/tree/master/skycultures/modern">Stellarium</a> constellation
-        figures, both CC BY-SA 4.0. The adapted data files here carry the same license. City list from
-        <a href="https://www.geonames.org">GeoNames</a>, CC BY 4.0.
+        Stars from David Nash’s <a href="https://github.com/astronexus/HYG-Database/tree/main/hyg">HYG Database 4.1</a>.
+        Constellation lines from the <a href="https://github.com/Stellarium/stellarium/tree/master/skycultures/modern">Stellarium team</a>.
+        Both sources and our adapted star and constellation files use
+        <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
+        We selected and rounded measurements, combined names, flagged assumed distances and extracted line patterns.
       </p>
       <p>
-        Galaxies: Karachentsev and others 2013, Tully 2015, Cosmicflows-4 (Tully and others 2023) and the 2MASS
-        Redshift Survey (Huchra and others 2012), with names and shapes from
-        <a href="https://github.com/mattiaverga/OpenNGC">OpenNGC</a> by Mattia Verga, CC BY-SA 4.0. Farther out:
-        <a href="https://www.sdss.org">Sloan Digital Sky Survey</a> DR18 and the Milliquas quasar catalog (Flesch
-        2023). Star clusters: Harris 1997 and Hunt and Reffert 2023. Milky Way arms: Reid and others 2019. Oldest
-        light: NASA / WMAP Science Team. Several of these were read through the VizieR service at CDS, Strasbourg.
+        Cities and time zones adapted from <a href="https://www.geonames.org/export/">GeoNames</a>
+        via geonamescache, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+        We selected places by population and rounded coordinates.
       </p>
+      <details>
+        <summary>Galaxies, clusters and the oldest light</summary>
+        <p>
+          Mattia Verga’s <a href="https://github.com/mattiaverga/OpenNGC">OpenNGC</a> provides positions,
+          names, shapes and Messier identifiers. We matched entries, combined distance estimates and estimated some sizes.
+          OpenNGC and our galaxy file use <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
+        </p>
+        <p>
+          Galaxy measurements from Karachentsev et al. (2013, AJ 145, 101), Tully (2015, AJ 149, 171),
+          Huchra et al. (2012, 2MASS Redshift Survey, ApJS 199, 26) and
+          <a href="https://doi.org/10.3847/1538-4357/ac94d8">Cosmicflows-4</a> (Tully et al. 2023, ApJ 944, 94).
+        </p>
+        <p>
+          Distant objects sampled from the <a href="https://www.sdss.org/dr18/">Sloan Digital Sky Survey DR18</a>
+          and <a href="https://www.quasars.org/milliquas.htm">Milliquas v8</a> (Flesch 2023).
+          MoM-z14 measurements from Naidu et al. (2026). Cluster positions transformed from Harris (1997)
+          and <a href="https://doi.org/10.1051/0004-6361/202346285">Hunt and Reffert (2023, A&amp;A 673, A114)</a>.
+          Several catalogs were accessed through <a href="https://vizier.cds.unistra.fr/">VizieR</a>, CDS, Strasbourg.
+        </p>
+        <p>
+          Milky Way arms modeled from Reid et al. (2019). Expansion and acoustic peaks from Planck 2018 results VI and I.
+          Oldest light adapted from the <a href="https://lambda.gsfc.nasa.gov/product/wmap/">NASA / WMAP Science Team</a>
+          nine-year map, reprojected and colored for the sky.
+        </p>
+      </details>
+      <details>
+        <summary>Data files and software licenses</summary>
+        <p>
+          Visit the <a href="https://github.com/rskilpatrick1/far-out">project repository</a> for the adapted
+          files and source credits. The MIT license covers the code. Each dataset keeps its own terms.
+        </p>
+        <p>Jost by the <a href="https://github.com/indestructible-type/Jost">Jost Project Authors</a>.</p>
+        <!-- bundled notices -->
+        <pre>Copyright 2020 The Jost Project Authors (https://github.com/indestructible-type/Jost) Jost-Italic[wght].ttf: Copyright 2020 The Jost Project Authors (https://github.com/indestructible-type/Jost)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION &amp; CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
+        <pre>MIT License
+
+Copyright (c) 2026 Far Out contributors
+
+This license covers the code. stars.csv, constellations.json and galaxies.csv
+are licensed CC BY-SA 4.0, cities.csv and places.json CC BY 4.0, and the files in fonts/
+under the SIL Open Font License 1.1.
+See README.md.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre>
+        <!-- /bundled notices -->
+      </details>
       <button id="abx" class="go">Close</button>
     </dialog>
     <script src="far.js"></script>
