@@ -268,10 +268,20 @@ device = (() => {
       if (!far.ready || S.n!==109608 || !gl || gl.isContextLost()) throw Error("Sky failed: "+$("sub").textContent);
       const shot = async (name, settle = 4000) => {
         await wait(settle);
-        send("probe", {result:"SHOT "+name});
-        while (window.finishedShot !== name) {
-          await wait(750);
-          send("captureStatus");
+        // Hold the settled frame while simctl reads the display on a CPU renderer.
+        const request = window.requestAnimationFrame;
+        const pending = [];
+        window.requestAnimationFrame = fn => -pending.push(fn);
+        try {
+          await wait(1000);
+          send("probe", {result:"SHOT "+name});
+          while (window.finishedShot !== name) {
+            await wait(750);
+            send("captureStatus");
+          }
+        } finally {
+          window.requestAnimationFrame = request;
+          pending.forEach(fn => window.requestAnimationFrame(fn));
         }
       };
       await shot("01-sky");

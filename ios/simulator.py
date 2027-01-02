@@ -19,9 +19,13 @@ runtimes = sorted((k for k in devices if "iOS-" in k),
 sdk = subprocess.check_output(["xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"], text=True)
 runtimes.sort(key=lambda k: not k.endswith("iOS-" + sdk.strip().replace(".", "-")))
 for family in sys.argv[1:] or ("iPhone", "iPad"):
-    size = "Pro Max" if family == "iPhone" else "13-inch"
+    def matches(name):
+        if family == "iPhone":
+            return name in ("iPhone 16 Pro", "iPhone 16", "iPhone 17 Pro", "iPhone 17", "iPhone 15 Pro")
+        return name.startswith("iPad") and "13-inch" in name
+
     runtime, device = next((r, d) for r in runtimes for d in devices[r]
-                           if d["name"].startswith(family) and size in d["name"])
+                           if matches(d["name"]))
     udid = device["udid"]
     print("Booting", device["name"], runtime)
     try:
